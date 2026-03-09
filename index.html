@@ -664,29 +664,27 @@
       </div>
     </div>
 
-    <!-- WEEKLY SUMMARY -->
+    <!-- WEEKLY SUMMARY / PLANNER -->
     <div id="view-weekly" class="view">
       <div class="page-header">
         <div>
-          <div class="page-title">Weekly Summary</div>
+          <div class="page-title">Weekly Planner</div>
           <div class="page-subtitle" id="weekly-range-label">—</div>
         </div>
-        <div style="display:flex;gap:10px;align-items:center;">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div style="display:flex;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;">
+            <button id="toggle-planned" onclick="setWeeklyToggle('planned')" style="padding:5px 12px;font-size:0.8rem;font-family:var(--font);cursor:pointer;border:none;background:var(--accent);color:var(--bg);transition:all 0.15s;">Planned</button>
+            <button id="toggle-actual" onclick="setWeeklyToggle('actual')" style="padding:5px 12px;font-size:0.8rem;font-family:var(--font);cursor:pointer;border:none;background:transparent;color:var(--text2);transition:all 0.15s;">Actual</button>
+            <button id="toggle-both" onclick="setWeeklyToggle('both')" style="padding:5px 12px;font-size:0.8rem;font-family:var(--font);cursor:pointer;border:none;background:transparent;color:var(--text2);transition:all 0.15s;">Both</button>
+          </div>
+          <button class="btn btn-primary btn-sm" onclick="openPlanTaskModal()">+ Plan Task</button>
           <button class="btn btn-secondary btn-sm" onclick="shiftWeek(-1)">← Prev</button>
           <button class="btn btn-secondary btn-sm" onclick="shiftWeek(0)">This Week</button>
           <button class="btn btn-secondary btn-sm" onclick="shiftWeek(1)">Next →</button>
         </div>
       </div>
-      <div id="weekly-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:28px;"></div>
-      <div class="section-label">Hours by Contract This Week</div>
-      <div id="weekly-bars" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;margin-bottom:24px;"></div>
-      <div class="section-label">Daily Breakdown</div>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Day</th><th>Contract</th><th>Task</th><th class="text-right">Hours</th><th class="text-right">Value</th><th>Notes</th></tr></thead>
-          <tbody id="weekly-logs-tbody"></tbody>
-        </table>
-      </div>
+      <div id="weekly-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:24px;"></div>
+      <div id="weekly-planner-grid"></div>
     </div>
 
     <!-- INVOICES -->
@@ -815,6 +813,16 @@
         </select>
       </div>
     </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Client Email (optional)</label>
+        <input type="email" class="form-input" id="contract-client-email" placeholder="client@company.com">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Client Phone (optional)</label>
+        <input type="text" class="form-input" id="contract-client-phone" placeholder="+1 555 000 0000">
+      </div>
+    </div>
     <div class="form-group">
       <label class="form-label">Notes (optional)</label>
       <textarea class="form-textarea" id="contract-notes" placeholder="Any relevant details..."></textarea>
@@ -896,6 +904,47 @@
 
 <div id="toast-container"></div>
 
+<!-- PLAN TASK MODAL -->
+<div class="form-overlay" id="modal-plan-task">
+  <div class="form-modal">
+    <div class="modal-title" id="plan-modal-title">Plan a Task</div>
+    <div class="form-group">
+      <label class="form-label">Contract</label>
+      <select class="form-select" id="plan-contract-select" onchange="populatePlanTasks()"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Task</label>
+      <select class="form-select" id="plan-task-select"></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-input" id="plan-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Start Time</label>
+        <input type="time" class="form-input" id="plan-start-time" value="09:00">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label" style="display:flex;justify-content:space-between;">
+        <span>End Time</span>
+        <span id="plan-end-preview" style="color:var(--accent);font-size:0.8rem;"></span>
+      </label>
+      <input type="time" class="form-input" id="plan-end-time" readonly style="color:var(--text3);">
+      <div class="form-note">Calculated from task estimated hours. You can adjust manually.</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <input type="text" class="form-input" id="plan-notes" placeholder="Focus area, goals...">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-plan-task')">Cancel</button>
+      <button class="btn btn-primary" onclick="savePlanTask()">Save Plan</button>
+    </div>
+  </div>
+</div>
+
 <!-- TASK HISTORY MODAL -->
 <div class="form-overlay" id="modal-task-history">
   <div class="form-modal" style="max-width:620px;">
@@ -968,6 +1017,8 @@ let state = {
   contracts: [],
   tasks: [],
   timeLogs: [],
+  invoices: [],
+  plannedTasks: [],
   activeTimer: null, // { taskId, contractId, startTime, notes, intervalId }
   currentContractId: null,
   editingContractId: null,
@@ -992,6 +1043,7 @@ function saveState() {
     tasks: state.tasks,
     timeLogs: state.timeLogs,
     invoices: state.invoices || [],
+    plannedTasks: state.plannedTasks || [],
     settings: state.settings,
     activeTimer: state.activeTimer ? {
       taskId: state.activeTimer.taskId,
@@ -1012,6 +1064,7 @@ function loadState() {
       state.tasks = parsed.tasks || [];
       state.timeLogs = parsed.timeLogs || [];
       state.invoices = parsed.invoices || [];
+      state.plannedTasks = parsed.plannedTasks || [];
       state.settings = { ...state.settings, ...parsed.settings };
       if (parsed.activeTimer) {
         state.activeTimer = parsed.activeTimer;
@@ -1144,13 +1197,14 @@ async function sheetsDelete(sheetName, rowIndex) {
 async function loadFromSheets() {
   showToast('Loading from Google Sheets...', 'info');
   try {
-    const [cRows, tRows, lRows, iRows] = await Promise.all([
-      sheetsRead('contracts'), sheetsRead('tasks'), sheetsRead('time_logs'), sheetsRead('invoices')
+    const [cRows, tRows, lRows, iRows, pRows] = await Promise.all([
+      sheetsRead('contracts'), sheetsRead('tasks'), sheetsRead('time_logs'), sheetsRead('invoices'), sheetsRead('planned_tasks')
     ]);
-    state.contracts = cRows.map(r => ({ contract_id:r[0], client_name:r[1], contract_name:r[2], hourly_rate:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'' }));
+    state.contracts = cRows.map(r => ({ contract_id:r[0], client_name:r[1], contract_name:r[2], hourly_rate:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'', client_email:r[7]||'', client_phone:r[8]||'' }));
     state.tasks = tRows.map(r => ({ task_id:r[0], contract_id:r[1], task_name:r[2], estimated_hours:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'', invoiced_invoice_id:r[7]||'', invoiced_at:r[8]||'' }));
     state.timeLogs = lRows.map(r => ({ log_id:r[0], task_id:r[1], contract_id:r[2], start_time:r[3], end_time:r[4], duration_minutes:parseFloat(r[5])||0, notes:r[6]||'' }));
     state.invoices = iRows.map(r => ({ invoice_id:r[0], contract_id:r[1], invoice_number:r[2], created_at:r[3], period_start:r[4], period_end:r[5], status:r[6], total_amount:parseFloat(r[7])||0 }));
+    state.plannedTasks = pRows.map(r => ({ plan_id:r[0], task_id:r[1], contract_id:r[2], planned_date:r[3], start_time:r[4], end_time:r[5], notes:r[6]||'' }));
     saveState();
     renderDashboard();
     showToast('Synced from Google Sheets ✓', 'success');
@@ -1263,6 +1317,11 @@ function renderContractDetail() {
   document.getElementById('detail-breadcrumb').textContent = c.contract_name;
   document.getElementById('detail-contract-name').textContent = c.contract_name;
   document.getElementById('detail-client-name').textContent = c.client_name;
+  if (c.client_email || c.client_phone) {
+    document.getElementById('detail-client-name').innerHTML = esc(c.client_name) +
+      (c.client_email ? ` · <a href="mailto:${esc(c.client_email)}" style="color:var(--blue);text-decoration:none;">${esc(c.client_email)}</a>` : '') +
+      (c.client_phone ? ` · <span style="color:var(--text3);">${esc(c.client_phone)}</span>` : '');
+  }
   document.getElementById('detail-rate').textContent = `$${c.hourly_rate}/hr`;
   document.getElementById('detail-status').innerHTML = statusBadge(c.status === 'active' ? 'active' : 'archived');
 
@@ -1360,6 +1419,8 @@ function openContractModal() {
   document.getElementById('contract-name').value = '';
   document.getElementById('contract-rate').value = state.settings.defaultRate || '';
   document.getElementById('contract-notes').value = '';
+  document.getElementById('contract-client-email').value = '';
+  document.getElementById('contract-client-phone').value = '';
   document.getElementById('contract-status-group').style.display = 'none';
   openModal('modal-contract');
 }
@@ -1374,6 +1435,8 @@ function openEditContractModal() {
   document.getElementById('contract-name').value = c.contract_name;
   document.getElementById('contract-rate').value = c.hourly_rate;
   document.getElementById('contract-notes').value = c.notes || '';
+  document.getElementById('contract-client-email').value = c.client_email || '';
+  document.getElementById('contract-client-phone').value = c.client_phone || '';
   document.getElementById('contract-status').value = c.status;
   document.getElementById('contract-status-group').style.display = 'block';
   openModal('modal-contract');
@@ -1385,20 +1448,22 @@ async function saveContract() {
   const rate = parseFloat(document.getElementById('contract-rate').value) || 0;
   const notes = document.getElementById('contract-notes').value.trim();
   const status = document.getElementById('contract-status').value || 'active';
+  const clientEmail = document.getElementById('contract-client-email').value.trim();
+  const clientPhone = document.getElementById('contract-client-phone').value.trim();
   if (!client || !name) { showToast('Client and contract name are required', 'error'); return; }
 
   if (state.editingContractId) {
     const idx = state.contracts.findIndex(c => c.contract_id === state.editingContractId);
     if (idx >= 0) {
-      state.contracts[idx] = { ...state.contracts[idx], client_name:client, contract_name:name, hourly_rate:rate, notes, status };
+      state.contracts[idx] = { ...state.contracts[idx], client_name:client, contract_name:name, hourly_rate:rate, notes, status, client_email:clientEmail, client_phone:clientPhone };
       const c = state.contracts[idx];
-      await sheetsUpdate('contracts', idx, [c.contract_id, c.client_name, c.contract_name, c.hourly_rate, c.status, c.created_at, c.notes]);
+      await sheetsUpdate('contracts', idx, [c.contract_id, c.client_name, c.contract_name, c.hourly_rate, c.status, c.created_at, c.notes, c.client_email, c.client_phone]);
       showToast('Contract updated', 'success');
     }
   } else {
-    const c = { contract_id: uuid('ctr'), client_name:client, contract_name:name, hourly_rate:rate, status:'active', created_at: new Date().toISOString(), notes };
+    const c = { contract_id: uuid('ctr'), client_name:client, contract_name:name, hourly_rate:rate, status:'active', created_at: new Date().toISOString(), notes, client_email:clientEmail, client_phone:clientPhone };
     state.contracts.push(c);
-    await sheetsAppend('contracts', [c.contract_id, c.client_name, c.contract_name, c.hourly_rate, c.status, c.created_at, c.notes]);
+    await sheetsAppend('contracts', [c.contract_id, c.client_name, c.contract_name, c.hourly_rate, c.status, c.created_at, c.notes, c.client_email, c.client_phone]);
     showToast('Contract created ✓', 'success');
   }
   saveState();
@@ -1919,13 +1984,14 @@ function taskStatusBadge(s) {
 }
 
 // ============================================================
-// WEEKLY SUMMARY
+// WEEKLY PLANNER
 // ============================================================
 let weekOffset = 0;
+let weeklyViewMode = 'both'; // 'planned', 'actual', 'both'
 
 function getWeekBounds(offset) {
   const now = new Date();
-  const day = now.getDay(); // 0=Sun
+  const day = now.getDay();
   const sun = new Date(now);
   sun.setDate(now.getDate() - day + (offset * 7));
   sun.setHours(0,0,0,0);
@@ -1941,13 +2007,30 @@ function shiftWeek(dir) {
   renderWeekly();
 }
 
+function setWeeklyToggle(mode) {
+  weeklyViewMode = mode;
+  ['planned','actual','both'].forEach(m => {
+    const btn = document.getElementById('toggle-' + m);
+    if (btn) {
+      btn.style.background = m === mode ? 'var(--accent)' : 'transparent';
+      btn.style.color = m === mode ? 'var(--bg)' : 'var(--text2)';
+    }
+  });
+  renderWeekly();
+}
+
 function renderWeekly() {
   const { sun, sat } = getWeekBounds(weekOffset);
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
   const label = `${sun.toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${sat.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
   document.getElementById('weekly-range-label').textContent = label;
 
   const logsInWeek = state.timeLogs.filter(l => {
     const d = new Date(l.start_time);
+    return d >= sun && d <= sat;
+  });
+  const plannedInWeek = (state.plannedTasks||[]).filter(p => {
+    const d = new Date(p.planned_date + 'T00:00:00');
     return d >= sun && d <= sat;
   });
 
@@ -1957,25 +2040,19 @@ function renderWeekly() {
     const c = state.contracts.find(c => c.contract_id === l.contract_id);
     return a + (l.duration_minutes/60) * (c ? c.hourly_rate : 0);
   }, 0);
-  const uniqueContracts = [...new Set(logsInWeek.map(l => l.contract_id))].length;
-  const uniqueTasks = [...new Set(logsInWeek.map(l => l.task_id))].length;
 
   document.getElementById('weekly-stats').innerHTML = `
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
-      <div class="stat-label">Total Hours</div>
+      <div class="stat-label">Logged Hours</div>
       <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--accent);margin-top:4px;">${totalHrs.toFixed(2)}h</div>
     </div>
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
-      <div class="stat-label">Total Earned</div>
+      <div class="stat-label">Earned</div>
       <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text);margin-top:4px;">${fmtMoney(totalVal)}</div>
     </div>
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
-      <div class="stat-label">Contracts</div>
-      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text2);margin-top:4px;">${uniqueContracts}</div>
-    </div>
-    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
-      <div class="stat-label">Tasks Worked</div>
-      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text2);margin-top:4px;">${uniqueTasks}</div>
+      <div class="stat-label">Planned Tasks</div>
+      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--blue);margin-top:4px;">${plannedInWeek.length}</div>
     </div>
     <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
       <div class="stat-label">Daily Avg</div>
@@ -1983,57 +2060,188 @@ function renderWeekly() {
     </div>
   `;
 
-  // Bar chart by contract
-  const barsEl = document.getElementById('weekly-bars');
-  const contractHrs = {};
-  logsInWeek.forEach(l => {
-    contractHrs[l.contract_id] = (contractHrs[l.contract_id]||0) + l.duration_minutes/60;
-  });
-  const maxHrs = Math.max(...Object.values(contractHrs), 0.1);
-  if (!Object.keys(contractHrs).length) {
-    barsEl.innerHTML = '<div style="text-align:center;color:var(--text3);padding:20px;font-size:0.875rem;">No time logged this week</div>';
-  } else {
-    barsEl.innerHTML = Object.entries(contractHrs).map(([cid, hrs]) => {
-      const c = state.contracts.find(c => c.contract_id === cid);
-      const pct = (hrs / maxHrs) * 100;
-      const val = hrs * (c ? c.hourly_rate : 0);
-      return `<div style="margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
-          <span style="font-size:0.85rem;">${c ? esc(c.client_name)+' — '+esc(c.contract_name) : 'Unknown'}</span>
-          <span style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text2);">${hrs.toFixed(2)}h · ${fmtMoney(val)}</span>
-        </div>
-        <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;">
-          <div style="height:100%;width:${pct}%;background:var(--accent);border-radius:4px;transition:width 0.5s ease;"></div>
-        </div>
-      </div>`;
-    }).join('');
-  }
+  // Build day columns
+  const grid = document.getElementById('weekly-planner-grid');
+  let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:10px;">';
 
-  // Daily breakdown table
-  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-  const sorted = [...logsInWeek].sort((a,b) => new Date(a.start_time)-new Date(b.start_time));
-  const tbody = document.getElementById('weekly-logs-tbody');
-  if (!sorted.length) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text3);">No time logged this week</td></tr>';
-    return;
+  for (let i = 0; i < 7; i++) {
+    const dayDate = new Date(sun);
+    dayDate.setDate(sun.getDate() + i);
+    const dateStr = dayDate.toISOString().slice(0,10);
+    const isToday = dateStr === new Date().toISOString().slice(0,10);
+
+    const dayLogs = logsInWeek.filter(l => new Date(l.start_time).toISOString().slice(0,10) === dateStr);
+    const dayPlanned = plannedInWeek.filter(p => p.planned_date === dateStr);
+
+    const dayTotalHrs = dayLogs.reduce((a,l) => a+l.duration_minutes,0)/60;
+
+    html += `<div style="background:var(--bg2);border:1px solid ${isToday?'rgba(74,222,128,0.4)':'var(--border)'};border-radius:var(--radius-lg);overflow:hidden;" 
+      ondragover="event.preventDefault();" 
+      ondrop="dropPlanOnDay(event,'${dateStr}')">
+      <div style="padding:10px 12px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;background:${isToday?'rgba(74,222,128,0.05)':'transparent'};">
+        <div>
+          <div style="font-size:0.72rem;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:0.08em;color:${isToday?'var(--accent)':'var(--text3)'};">${days[i]}</div>
+          <div style="font-size:0.9rem;font-weight:600;color:${isToday?'var(--accent)':'var(--text)'};">${dayDate.getDate()}</div>
+        </div>
+        ${dayTotalHrs > 0 ? `<div style="font-family:var(--font-mono);font-size:0.75rem;color:var(--accent);">${dayTotalHrs.toFixed(1)}h</div>` : ''}
+      </div>
+      <div style="padding:8px;min-height:120px;">`;
+
+    // Planned blocks
+    if (weeklyViewMode === 'planned' || weeklyViewMode === 'both') {
+      dayPlanned.forEach(p => {
+        const task = state.tasks.find(t => t.task_id === p.task_id);
+        const contract = state.contracts.find(c => c.contract_id === p.contract_id);
+        const actualLogs = state.timeLogs.filter(l => l.task_id === p.task_id && new Date(l.start_time).toISOString().slice(0,10) === dateStr);
+        const actualMins = actualLogs.reduce((a,l) => a+l.duration_minutes,0);
+        const planMins = p.end_time && p.start_time ? timeDiffMins(p.start_time, p.end_time) : 0;
+        const displayEnd = actualMins > 0 ? addMinsToTime(p.start_time, actualMins) : p.end_time;
+        html += `<div draggable="true" ondragstart="dragPlan(event,'${p.plan_id}')"
+          style="background:var(--blue-dim);border:1px dashed rgba(96,165,250,0.4);border-radius:8px;padding:7px 9px;margin-bottom:6px;cursor:grab;position:relative;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
+            <div style="font-size:0.78rem;font-weight:500;color:var(--blue);line-height:1.3;">${task ? esc(task.task_name) : '—'}</div>
+            <button onclick="deletePlanTask('${p.plan_id}')" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:0.7rem;padding:0;line-height:1;flex-shrink:0;" title="Remove plan">✕</button>
+          </div>
+          <div style="font-size:0.72rem;color:var(--text3);font-family:var(--font-mono);margin-top:3px;">${p.start_time}–${displayEnd||'?'}${actualMins>0?` <span style="color:var(--accent);">✓ ${(actualMins/60).toFixed(1)}h actual</span>`:''}</div>
+          ${contract ? `<div style="font-size:0.7rem;color:var(--text3);margin-top:2px;">${esc(contract.client_name)}</div>` : ''}
+        </div>`;
+      });
+    }
+
+    // Actual logged blocks
+    if (weeklyViewMode === 'actual' || weeklyViewMode === 'both') {
+      dayLogs.forEach(l => {
+        const task = state.tasks.find(t => t.task_id === l.task_id);
+        const contract = state.contracts.find(c => c.contract_id === l.contract_id);
+        const hrs = l.duration_minutes/60;
+        html += `<div style="background:var(--accent-dim);border:1px solid rgba(74,222,128,0.25);border-radius:8px;padding:7px 9px;margin-bottom:6px;">
+          <div style="font-size:0.78rem;font-weight:500;color:var(--accent);line-height:1.3;">${task ? esc(task.task_name) : '—'}</div>
+          <div style="font-size:0.72rem;color:var(--text3);font-family:var(--font-mono);margin-top:3px;">${hrs.toFixed(2)}h logged</div>
+          ${contract ? `<div style="font-size:0.7rem;color:var(--text3);margin-top:2px;">${esc(contract.client_name)}</div>` : ''}
+        </div>`;
+      });
+    }
+
+    if (!dayPlanned.length && !dayLogs.length) {
+      html += `<div style="text-align:center;padding:20px 8px;color:var(--text3);font-size:0.75rem;">Drop task here<br>or <span style="color:var(--blue);cursor:pointer;" onclick="openPlanTaskModalForDate('${dateStr}')">+ plan</span></div>`;
+    }
+
+    html += `</div></div>`;
   }
-  tbody.innerHTML = sorted.map(l => {
-    const c = state.contracts.find(c => c.contract_id === l.contract_id);
-    const t = state.tasks.find(t => t.task_id === l.task_id);
-    const d = new Date(l.start_time);
-    const dayLabel = days[d.getDay()];
-    const hrs = l.duration_minutes/60;
-    const val = hrs * (c ? c.hourly_rate : 0);
-    return `<tr>
-      <td style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text2);">${dayLabel} ${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</td>
-      <td>${c ? esc(c.client_name) : '—'}</td>
-      <td>${t ? esc(t.task_name) : '—'}</td>
-      <td class="text-right mono">${fmtDuration(l.duration_minutes)}</td>
-      <td class="text-right mono">${fmtMoney(val)}</td>
-      <td style="color:var(--text2);font-size:0.85rem;">${esc(l.notes||'')}</td>
-    </tr>`;
-  }).join('');
+  html += '</div>';
+  grid.innerHTML = html;
 }
+
+// ============================================================
+// PLAN TASK CRUD
+// ============================================================
+function openPlanTaskModal(presetDate) {
+  const active = state.contracts.filter(c => c.status === 'active');
+  const sel = document.getElementById('plan-contract-select');
+  sel.innerHTML = active.map(c => `<option value="${c.contract_id}">${esc(c.client_name)} — ${esc(c.contract_name)}</option>`).join('');
+  document.getElementById('plan-date').value = presetDate || new Date().toISOString().slice(0,10);
+  document.getElementById('plan-start-time').value = '09:00';
+  document.getElementById('plan-notes').value = '';
+  populatePlanTasks();
+  openModal('modal-plan-task');
+}
+
+function openPlanTaskModalForDate(dateStr) {
+  openPlanTaskModal(dateStr);
+}
+
+function populatePlanTasks() {
+  const contractId = document.getElementById('plan-contract-select').value;
+  const sel = document.getElementById('plan-task-select');
+  const tasks = state.tasks.filter(t => t.contract_id === contractId && t.status !== 'complete');
+  sel.innerHTML = tasks.length
+    ? tasks.map(t => `<option value="${t.task_id}" data-est="${t.estimated_hours}">${esc(t.task_name)} (${t.estimated_hours}h est.)</option>`).join('')
+    : `<option value="">No tasks available</option>`;
+  updatePlanEndTime();
+}
+
+function updatePlanEndTime() {
+  const sel = document.getElementById('plan-task-select');
+  const startTime = document.getElementById('plan-start-time').value;
+  if (!sel.value || !startTime) return;
+  const selected = sel.options[sel.selectedIndex];
+  const estHrs = parseFloat(selected?.dataset?.est || 0);
+  const estMins = Math.round(estHrs * 60);
+  const endTime = addMinsToTime(startTime, estMins);
+  document.getElementById('plan-end-time').value = endTime;
+  document.getElementById('plan-end-preview').textContent = estHrs > 0 ? `${estHrs}h estimated` : '';
+}
+
+// Wire up listeners once DOM ready
+document.getElementById('plan-task-select').addEventListener('change', updatePlanEndTime);
+document.getElementById('plan-start-time').addEventListener('change', updatePlanEndTime);
+document.getElementById('plan-end-time').removeAttribute('readonly');
+
+async function savePlanTask() {
+  const contractId = document.getElementById('plan-contract-select').value;
+  const taskId = document.getElementById('plan-task-select').value;
+  const date = document.getElementById('plan-date').value;
+  const startTime = document.getElementById('plan-start-time').value;
+  const endTime = document.getElementById('plan-end-time').value;
+  const notes = document.getElementById('plan-notes').value.trim();
+  if (!taskId || !date || !startTime) { showToast('Task, date and start time are required', 'error'); return; }
+
+  const plan = { plan_id: uuid('pln'), task_id: taskId, contract_id: contractId, planned_date: date, start_time: startTime, end_time: endTime, notes };
+  if (!state.plannedTasks) state.plannedTasks = [];
+  state.plannedTasks.push(plan);
+  await sheetsAppend('planned_tasks', [plan.plan_id, plan.task_id, plan.contract_id, plan.planned_date, plan.start_time, plan.end_time, plan.notes]);
+  saveState();
+  closeModal('modal-plan-task');
+  renderWeekly();
+  showToast('Task planned ✓', 'success');
+}
+
+async function deletePlanTask(planId) {
+  const idx = (state.plannedTasks||[]).findIndex(p => p.plan_id === planId);
+  if (idx < 0) return;
+  await sheetsDelete('planned_tasks', idx);
+  state.plannedTasks.splice(idx, 1);
+  saveState();
+  renderWeekly();
+  showToast('Plan removed', 'success');
+}
+
+// Drag and drop
+let _dragPlanId = null;
+function dragPlan(event, planId) {
+  _dragPlanId = planId;
+  event.dataTransfer.effectAllowed = 'move';
+}
+
+async function dropPlanOnDay(event, dateStr) {
+  event.preventDefault();
+  if (!_dragPlanId) return;
+  const idx = (state.plannedTasks||[]).findIndex(p => p.plan_id === _dragPlanId);
+  if (idx < 0) { _dragPlanId = null; return; }
+  state.plannedTasks[idx].planned_date = dateStr;
+  const p = state.plannedTasks[idx];
+  await sheetsUpdate('planned_tasks', idx, [p.plan_id, p.task_id, p.contract_id, p.planned_date, p.start_time, p.end_time, p.notes]);
+  saveState();
+  _dragPlanId = null;
+  renderWeekly();
+  showToast('Task rescheduled ✓', 'success');
+}
+
+// Time helpers
+function addMinsToTime(timeStr, mins) {
+  if (!timeStr) return '';
+  const [h, m] = timeStr.split(':').map(Number);
+  const total = h * 60 + m + mins;
+  const nh = Math.floor(total / 60) % 24;
+  const nm = total % 60;
+  return `${String(nh).padStart(2,'0')}:${String(nm).padStart(2,'0')}`;
+}
+function timeDiffMins(start, end) {
+  const [sh, sm] = start.split(':').map(Number);
+  const [eh, em] = end.split(':').map(Number);
+  return (eh * 60 + em) - (sh * 60 + sm);
+}
+
 
 // ============================================================
 // TASK HISTORY MODAL
@@ -2102,6 +2310,9 @@ function renderInvoicesList() {
           <button class="btn btn-secondary btn-sm" onclick="previewInvoice('${inv.invoice_id}')">View</button>
           ${inv.status==='draft'?`<button class="btn btn-secondary btn-sm" onclick="markInvoiceSent('${inv.invoice_id}')">Mark Sent</button>`:''}
           ${inv.status==='sent'?`<button class="btn btn-primary btn-sm" onclick="markInvoicePaid('${inv.invoice_id}')">Mark Paid</button>`:''}
+        
+          <button class="btn btn-secondary btn-sm" onclick="exportInvoiceCSV('${inv.invoice_id}')">CSV</button>
+          <button class="btn btn-danger btn-sm" onclick="confirmDeleteInvoice('${inv.invoice_id}')">Delete</button>
         </div></td>
       </tr>`;
     }).join('')}</tbody>
@@ -2287,6 +2498,51 @@ function previewInvoice(invoiceId) {
       </div>
     </div>`;
   openModal('modal-invoice-preview');
+}
+
+async function confirmDeleteInvoice(invoiceId) {
+  const inv = (state.invoices||[]).find(i => i.invoice_id === invoiceId);
+  if (!inv) return;
+  showConfirm(`Delete ${inv.invoice_number}?`, 'This will un-stamp all tasks on this invoice so they can be invoiced again. This cannot be undone.', async () => {
+    // Un-stamp tasks
+    const stamped = state.tasks.filter(t => t.invoiced_invoice_id === invoiceId);
+    for (const t of stamped) {
+      const tIdx = state.tasks.findIndex(x => x.task_id === t.task_id);
+      state.tasks[tIdx].invoiced_invoice_id = '';
+      state.tasks[tIdx].invoiced_at = '';
+      await sheetsUpdate('tasks', tIdx, [
+        state.tasks[tIdx].task_id, state.tasks[tIdx].contract_id, state.tasks[tIdx].task_name,
+        state.tasks[tIdx].estimated_hours, state.tasks[tIdx].status, state.tasks[tIdx].created_at,
+        state.tasks[tIdx].notes, '', ''
+      ]);
+    }
+    const idx = state.invoices.findIndex(i => i.invoice_id === invoiceId);
+    await sheetsDelete('invoices', idx);
+    state.invoices.splice(idx, 1);
+    saveState();
+    renderInvoicesList();
+    showToast('Invoice deleted and tasks un-stamped ✓', 'success');
+  });
+}
+
+function exportInvoiceCSV(invoiceId) {
+  const inv = (state.invoices||[]).find(i => i.invoice_id === invoiceId);
+  if (!inv) return;
+  const contract = state.contracts.find(c => c.contract_id === inv.contract_id);
+  const tasks = state.tasks.filter(t => t.invoiced_invoice_id === invoiceId);
+  const rows = [['Invoice #','Client','Contract','Task','Hours','Rate','Amount','Period Start','Period End','Status']];
+  tasks.forEach(t => {
+    const logs = state.timeLogs.filter(l => l.task_id === t.task_id);
+    const hrs = logs.reduce((a,l) => a+l.duration_minutes,0)/60;
+    const rate = contract ? contract.hourly_rate : 0;
+    rows.push([inv.invoice_number, contract?contract.client_name:'', contract?contract.contract_name:'', t.task_name, hrs.toFixed(4), rate, (hrs*rate).toFixed(2), inv.period_start, inv.period_end, inv.status]);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=`${inv.invoice_number}.csv`; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Invoice CSV exported ✓', 'success');
 }
 
 function printInvoice() {
