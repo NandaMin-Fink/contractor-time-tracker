@@ -508,6 +508,7 @@
       billable
     </div>
     <div class="nav-right">
+      <button class="nav-btn" onclick="showView('dashboard')">Dashboard</button>
       <button class="nav-btn" onclick="showView('reports')">Reports</button>
       <button class="nav-btn" onclick="showView('settings')">Settings</button>
       <button class="nav-btn primary" onclick="openContractModal()">+ Contract</button>
@@ -522,6 +523,15 @@
     </div>
     <div class="timer-elapsed" id="timer-display">00:00:00</div>
     <button class="timer-stop" onclick="stopTimer()">■ Stop</button>
+  </div>
+
+  <!-- RECONNECT BANNER -->
+  <div id="reconnect-banner" style="display:none;background:linear-gradient(90deg,rgba(96,165,250,0.08),rgba(96,165,250,0.03));border-bottom:1px solid rgba(96,165,250,0.2);padding:10px 24px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:10px;font-size:0.85rem;color:var(--text2);">
+      <span style="color:var(--blue);">●</span>
+      <span>Google Sheets disconnected — reconnect to sync your data</span>
+    </div>
+    <button onclick="reconnectSheets()" style="background:var(--blue-dim);border:1px solid rgba(96,165,250,0.3);color:var(--blue);padding:6px 16px;border-radius:var(--radius);font-family:var(--font);font-size:0.85rem;cursor:pointer;white-space:nowrap;" onmouseover="this.style.background='var(--blue)';this.style.color='white'" onmouseout="this.style.background='var(--blue-dim)';this.style.color='var(--blue)'">Reconnect</button>
   </div>
 
   <main>
@@ -607,19 +617,28 @@
             <select class="form-select" id="manual-task-select"></select>
           </div>
           <div class="form-group">
-            <label class="form-label">Duration (hours)</label>
-            <input type="number" class="form-input" id="manual-duration" placeholder="e.g. 1.5" step="0.25" min="0.25">
+            <label class="form-label">Date</label>
+            <input type="date" class="form-input" id="manual-date">
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label class="form-label">Date</label>
-            <input type="date" class="form-input" id="manual-date">
+            <label class="form-label">Duration</label>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="number" class="form-input" id="manual-hours" placeholder="0" min="0" max="23" style="text-align:center;">
+              <span style="color:var(--text3);font-family:var(--font-mono);font-size:0.8rem;white-space:nowrap;">hr</span>
+              <input type="number" class="form-input" id="manual-minutes" placeholder="0" min="0" max="59" style="text-align:center;">
+              <span style="color:var(--text3);font-family:var(--font-mono);font-size:0.8rem;white-space:nowrap;">min</span>
+            </div>
           </div>
           <div class="form-group">
-            <label class="form-label">Notes (optional)</label>
-            <input type="text" class="form-input" id="manual-notes" placeholder="What did you work on?">
+            <label class="form-label">Start Time <span style="color:var(--text3);font-weight:400;">(optional)</span></label>
+            <input type="time" class="form-input" id="manual-start-time" placeholder="e.g. 09:00">
           </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes (optional)</label>
+          <input type="text" class="form-input" id="manual-notes" placeholder="What did you work on?">
         </div>
         <div class="form-actions" style="margin-top:12px;">
           <button class="btn btn-secondary btn-sm" onclick="toggleManualEntry()">Cancel</button>
@@ -910,23 +929,57 @@ const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
 
 async function initGoogleAuth() {
   if (!state.settings.clientId || !state.settings.sheetId) return;
-  if (!window.google) { return; }
+  if (!window.google) return;
 
   state.tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: state.settings.clientId,
     scope: 'https://www.googleapis.com/auth/spreadsheets',
     callback: (resp) => {
-      if (resp.error) { showToast('Auth error: ' + resp.error, 'error'); return; }
+      if (resp.error) {
+        showReconnectBanner(true);
+        return;
+      }
       state.accessToken = resp.access_token;
       state.sheetsReady = true;
-      showToast('Connected to Google Sheets ✓', 'success');
+      showReconnectBanner(false);
       updateConnectionStatus(true);
+      // Schedule silent refresh before token expires (tokens last ~1hr)
+      setTimeout(() => silentRefresh(), 55 * 60 * 1000);
       loadFromSheets();
     }
   });
 
-  // Try silent token first
+  // Try silent token first (no popup)
   state.tokenClient.requestAccessToken({ prompt: '' });
+}
+
+function silentRefresh() {
+  if (!state.tokenClient) return;
+  state.tokenClient.requestAccessToken({ prompt: '' });
+}
+
+function reconnectSheets() {
+  if (!state.tokenClient && state.settings.clientId) {
+    if (!window.google) {
+      const script = document.createElement('script');
+      script.src = 'https://accounts.google.com/gsi/client';
+      script.onload = () => { initGoogleAuth(); setTimeout(() => { if (state.tokenClient) state.tokenClient.requestAccessToken({ prompt: 'consent' }); }, 500); };
+      document.head.appendChild(script);
+      return;
+    }
+    initGoogleAuth();
+  }
+  if (state.tokenClient) {
+    state.tokenClient.requestAccessToken({ prompt: 'consent' });
+  } else {
+    showToast('Please save your Client ID in Settings first', 'error');
+    showView('settings');
+  }
+}
+
+function showReconnectBanner(show) {
+  const banner = document.getElementById('reconnect-banner');
+  banner.style.display = show ? 'flex' : 'none';
 }
 
 function sheetsHeaders() {
@@ -1430,16 +1483,23 @@ function toggleManualEntry() {
 
 async function saveManualEntry() {
   const taskId = document.getElementById('manual-task-select').value;
-  const durationHours = parseFloat(document.getElementById('manual-duration').value);
+  const hours = parseInt(document.getElementById('manual-hours').value) || 0;
+  const minutes = parseInt(document.getElementById('manual-minutes').value) || 0;
+  const durationMinutes = hours * 60 + minutes;
   const date = document.getElementById('manual-date').value;
+  const startTimeInput = document.getElementById('manual-start-time').value;
   const notes = document.getElementById('manual-notes').value.trim();
-  if (!taskId || !durationHours || durationHours <= 0) { showToast('Task and duration are required', 'error'); return; }
+
+  if (!taskId) { showToast('Please select a task', 'error'); return; }
+  if (durationMinutes <= 0) { showToast('Please enter a duration (hours and/or minutes)', 'error'); return; }
+
   const task = state.tasks.find(t => t.task_id === taskId);
   if (!task) return;
 
-  const startTime = date ? new Date(date + 'T09:00:00').toISOString() : new Date().toISOString();
-  const endTime = new Date(new Date(startTime).getTime() + durationHours * 3600000).toISOString();
-  const durationMinutes = durationHours * 60;
+  const baseDate = date ? date : new Date().toISOString().slice(0,10);
+  const startTimeStr = startTimeInput ? startTimeInput : '09:00';
+  const startTime = new Date(baseDate + 'T' + startTimeStr + ':00').toISOString();
+  const endTime = new Date(new Date(startTime).getTime() + durationMinutes * 60000).toISOString();
 
   const log = {
     log_id: uuid('log'),
@@ -1453,9 +1513,17 @@ async function saveManualEntry() {
   state.timeLogs.push(log);
   await sheetsAppend('time_logs', [log.log_id, log.task_id, log.contract_id, log.start_time, log.end_time, log.duration_minutes, log.notes]);
   saveState();
+
+  // Reset form
+  document.getElementById('manual-hours').value = '';
+  document.getElementById('manual-minutes').value = '';
+  document.getElementById('manual-start-time').value = '';
+  document.getElementById('manual-notes').value = '';
+
   toggleManualEntry();
   renderContractDetail();
-  showToast(`Manual entry saved: ${fmtDuration(durationMinutes)} ✓`, 'success');
+  const durationLabel = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  showToast(`Manual entry saved: ${durationLabel} ✓`, 'success');
 }
 
 // ============================================================
@@ -1565,18 +1633,17 @@ function saveSettings() {
     return;
   }
 
-  // Load GIS if not loaded
   if (!window.google) {
     const script = document.createElement('script');
     script.src = 'https://accounts.google.com/gsi/client';
-    script.onload = initGoogleAuth;
+    script.onload = () => {
+      initGoogleAuth();
+      setTimeout(() => { if (state.tokenClient) state.tokenClient.requestAccessToken({ prompt: 'consent' }); }, 500);
+    };
     document.head.appendChild(script);
   } else {
     initGoogleAuth();
-  }
-
-  if (state.tokenClient) {
-    state.tokenClient.requestAccessToken({ prompt: 'consent' });
+    setTimeout(() => { if (state.tokenClient) state.tokenClient.requestAccessToken({ prompt: 'consent' }); }, 200);
   }
 }
 

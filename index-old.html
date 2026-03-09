@@ -1,0 +1,1724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Billable — Contractor Time Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0e0f11;
+    --bg2: #161719;
+    --bg3: #1e2023;
+    --border: #2a2d32;
+    --border2: #363b42;
+    --text: #e8eaed;
+    --text2: #9aa0aa;
+    --text3: #5c6370;
+    --accent: #4ade80;
+    --accent2: #22c55e;
+    --accent-dim: rgba(74,222,128,0.1);
+    --warn: #fb923c;
+    --warn-dim: rgba(251,146,60,0.1);
+    --danger: #f87171;
+    --danger-dim: rgba(248,113,113,0.1);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96,165,250,0.1);
+    --radius: 10px;
+    --radius-lg: 16px;
+    --font-mono: 'DM Mono', monospace;
+    --font: 'DM Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { font-size: 15px; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    line-height: 1.5;
+  }
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+  /* Layout */
+  #app { display: flex; flex-direction: column; min-height: 100vh; }
+  
+  /* Nav */
+  nav {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .nav-logo {
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--accent);
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .nav-logo .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+  .nav-right { display: flex; align-items: center; gap: 12px; }
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text2);
+    padding: 6px 14px;
+    border-radius: var(--radius);
+    font-family: var(--font);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { border-color: var(--border2); color: var(--text); }
+  .nav-btn.primary { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+  .nav-btn.primary:hover { background: var(--accent); color: var(--bg); }
+
+  /* Timer Banner */
+  #timer-banner {
+    background: linear-gradient(90deg, rgba(74,222,128,0.08), rgba(74,222,128,0.03));
+    border-bottom: 1px solid rgba(74,222,128,0.2);
+    padding: 10px 24px;
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    animation: slideDown 0.3s ease;
+  }
+  @keyframes slideDown { from{transform:translateY(-100%);opacity:0;} to{transform:translateY(0);opacity:1;} }
+  #timer-banner.active { display: flex; }
+  .timer-info { display: flex; align-items: center; gap: 16px; }
+  .timer-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1s infinite; }
+  .timer-label { font-size: 0.85rem; color: var(--text2); }
+  .timer-label strong { color: var(--text); }
+  .timer-elapsed {
+    font-family: var(--font-mono);
+    font-size: 1.2rem;
+    color: var(--accent);
+    font-weight: 500;
+    letter-spacing: 0.05em;
+  }
+  .timer-stop {
+    background: var(--danger-dim);
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    padding: 6px 16px;
+    border-radius: var(--radius);
+    font-family: var(--font);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .timer-stop:hover { background: var(--danger); color: white; }
+
+  /* Main */
+  main { flex: 1; padding: 32px 24px; max-width: 1100px; margin: 0 auto; width: 100%; }
+
+  /* Views */
+  .view { display: none; animation: fadeIn 0.2s ease; }
+  .view.active { display: block; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px);} to{opacity:1;transform:translateY(0);} }
+
+  /* Page header */
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .page-title { font-size: 1.6rem; font-weight: 600; letter-spacing: -0.03em; }
+  .page-subtitle { color: var(--text2); font-size: 0.9rem; margin-top: 4px; }
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+  .breadcrumb a { color: var(--text2); text-decoration: none; cursor: pointer; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { color: var(--text3); }
+
+  /* Btn */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 18px;
+    border-radius: var(--radius);
+    font-family: var(--font);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    border: none;
+    white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: var(--bg); }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-secondary { background: var(--bg3); border: 1px solid var(--border); color: var(--text); }
+  .btn-secondary:hover { border-color: var(--border2); background: var(--bg2); }
+  .btn-danger { background: var(--danger-dim); border: 1px solid var(--danger); color: var(--danger); }
+  .btn-danger:hover { background: var(--danger); color: white; }
+  .btn-sm { padding: 5px 12px; font-size: 0.8rem; }
+  .btn-icon { padding: 6px; width: 32px; height: 32px; justify-content: center; border-radius: 8px; }
+
+  /* Cards grid */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+  }
+
+  /* Contract card */
+  .contract-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .contract-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .contract-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .contract-card:hover::before { opacity: 1; }
+  .contract-card .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+  .contract-card .client-name { font-size: 0.75rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; font-family: var(--font-mono); }
+  .contract-card .contract-name { font-size: 1.05rem; font-weight: 600; margin-top: 2px; }
+  .contract-card .rate-badge {
+    background: var(--accent-dim);
+    border: 1px solid rgba(74,222,128,0.2);
+    color: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+  .card-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .stat { }
+  .stat-label { font-size: 0.72rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; font-family: var(--font-mono); margin-bottom: 2px; }
+  .stat-value { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 500; }
+  .stat-value.money { color: var(--text); }
+  .stat-value.over { color: var(--danger); }
+  .stat-value.under { color: var(--accent); }
+  .stat-value.neutral { color: var(--text2); }
+  .card-footer { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--border); }
+  .task-count { font-size: 0.8rem; color: var(--text3); }
+  .btn-start-timer {
+    background: var(--accent-dim);
+    border: 1px solid rgba(74,222,128,0.3);
+    color: var(--accent);
+    padding: 5px 14px;
+    border-radius: 8px;
+    font-family: var(--font);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-start-timer:hover { background: var(--accent); color: var(--bg); }
+
+  /* Progress bar */
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; margin: 12px 0; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+  .progress-fill.under { background: var(--accent); }
+  .progress-fill.over { background: var(--danger); }
+
+  /* Table */
+  .table-wrap { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    padding: 12px 16px;
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    white-space: nowrap;
+  }
+  td { padding: 13px 16px; border-bottom: 1px solid var(--border); font-size: 0.875rem; vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+  .mono { font-family: var(--font-mono); }
+  .text-right { text-align: right; }
+  .text-center { text-align: center; }
+
+  /* Status badge */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+  }
+  .badge-dot { width: 5px; height: 5px; border-radius: 50%; }
+  .badge-active { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(74,222,128,0.2); }
+  .badge-active .badge-dot { background: var(--accent); }
+  .badge-pending { background: var(--warn-dim); color: var(--warn); border: 1px solid rgba(251,146,60,0.2); }
+  .badge-pending .badge-dot { background: var(--warn); }
+  .badge-done { background: var(--bg3); color: var(--text3); border: 1px solid var(--border); }
+  .badge-done .badge-dot { background: var(--text3); }
+  .badge-archived { background: var(--bg3); color: var(--text3); border: 1px solid var(--border); }
+
+  /* Forms */
+  .form-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(4px);
+    z-index: 200;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.15s ease;
+  }
+  .form-overlay.active { display: flex; }
+  .form-modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-lg);
+    padding: 28px;
+    width: 100%;
+    max-width: 480px;
+    animation: slideUp 0.2s ease;
+  }
+  @keyframes slideUp { from{transform:translateY(20px);opacity:0;} to{transform:translateY(0);opacity:1;} }
+  .modal-title { font-size: 1.1rem; font-weight: 600; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label { display: block; font-size: 0.8rem; color: var(--text2); margin-bottom: 6px; font-family: var(--font-mono); }
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 9px 13px;
+    font-family: var(--font);
+    font-size: 0.9rem;
+    transition: border-color 0.15s;
+    outline: none;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); }
+  .form-textarea { min-height: 80px; resize: vertical; line-height: 1.5; }
+  .form-select option { background: var(--bg2); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .form-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+  .form-note { font-size: 0.8rem; color: var(--text3); margin-top: 6px; }
+
+  /* Settings */
+  .settings-section { margin-bottom: 32px; }
+  .settings-section-title {
+    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .settings-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  .connection-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+    font-size: 0.85rem;
+    margin-top: 14px;
+  }
+  .connection-status.connected { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(74,222,128,0.2); }
+  .connection-status.error { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(248,113,113,0.2); }
+  .connection-status.neutral { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text3);
+  }
+  .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: 12px; opacity: 0.5; }
+  .empty-state h3 { color: var(--text2); font-size: 1rem; margin-bottom: 6px; }
+  .empty-state p { font-size: 0.875rem; }
+
+  /* Toast */
+  #toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .toast {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius);
+    padding: 12px 18px;
+    font-size: 0.875rem;
+    animation: slideInRight 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 320px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .toast.success { border-left: 3px solid var(--accent); }
+  .toast.error { border-left: 3px solid var(--danger); }
+  .toast.info { border-left: 3px solid var(--blue); }
+  @keyframes slideInRight { from{transform:translateX(100%);opacity:0;} to{transform:translateX(0);opacity:1;} }
+
+  /* Loading */
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to{transform:rotate(360deg);} }
+  .loading-row td { text-align: center; padding: 40px; color: var(--text3); }
+
+  /* Detail sections */
+  .detail-header {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+  .detail-stats { display: flex; gap: 32px; flex-wrap: wrap; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .detail-stat .label { font-size: 0.72rem; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin-bottom: 3px; }
+  .detail-stat .value { font-family: var(--font-mono); font-size: 1.1rem; font-weight: 500; }
+
+  /* Timer quick start select */
+  .quick-start-bar {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .quick-start-bar label { font-size: 0.8rem; color: var(--text2); font-family: var(--font-mono); white-space: nowrap; }
+
+  /* Time log row actions - hidden by default */
+  .row-actions { display: flex; gap: 6px; opacity: 0; transition: opacity 0.15s; }
+  tr:hover .row-actions { opacity: 1; }
+
+  /* Variance pill */
+  .var-pill {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .var-over { background: var(--danger-dim); color: var(--danger); }
+  .var-under { background: var(--accent-dim); color: var(--accent); }
+  .var-even { background: var(--bg3); color: var(--text3); }
+
+  /* Section divider */
+  .section-label {
+    font-size: 0.72rem;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text3);
+    margin: 28px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* Manual entry form row */
+  .inline-form {
+    background: var(--bg3);
+    border: 1px dashed var(--border2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-top: 12px;
+    display: none;
+  }
+  .inline-form.active { display: block; }
+
+  /* Archived toggle */
+  .toggle-wrap { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; color: var(--text2); cursor: pointer; }
+  .toggle { width: 36px; height: 20px; background: var(--border); border-radius: 10px; position: relative; transition: background 0.2s; }
+  .toggle.on { background: var(--accent); }
+  .toggle::after { content:''; position:absolute; top:3px; left:3px; width:14px; height:14px; background:white; border-radius:50%; transition:left 0.2s; }
+  .toggle.on::after { left:19px; }
+
+  @media (max-width: 600px) {
+    main { padding: 20px 16px; }
+    nav { padding: 0 16px; }
+    .cards-grid { grid-template-columns: 1fr; }
+    .detail-stats { gap: 16px; }
+    .form-row { grid-template-columns: 1fr; }
+    .page-header { flex-direction: column; align-items: stretch; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- NAV -->
+  <nav>
+    <div class="nav-logo">
+      <div class="dot"></div>
+      billable
+    </div>
+    <div class="nav-right">
+      <button class="nav-btn" onclick="showView('reports')">Reports</button>
+      <button class="nav-btn" onclick="showView('settings')">Settings</button>
+      <button class="nav-btn primary" onclick="openContractModal()">+ Contract</button>
+    </div>
+  </nav>
+
+  <!-- TIMER BANNER -->
+  <div id="timer-banner">
+    <div class="timer-info">
+      <div class="timer-dot"></div>
+      <div class="timer-label"><strong id="timer-task-name">—</strong> · <span id="timer-contract-name">—</span></div>
+    </div>
+    <div class="timer-elapsed" id="timer-display">00:00:00</div>
+    <button class="timer-stop" onclick="stopTimer()">■ Stop</button>
+  </div>
+
+  <main>
+
+    <!-- DASHBOARD -->
+    <div id="view-dashboard" class="view active">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-subtitle">Your active contracts and work summary</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <label class="toggle-wrap" onclick="toggleArchived()">
+            <div class="toggle" id="archived-toggle"></div>
+            Show archived
+          </label>
+        </div>
+      </div>
+      <div id="contracts-grid" class="cards-grid">
+        <div class="empty-state" style="grid-column:1/-1">
+          <div class="empty-icon">⚡</div>
+          <h3>No contracts yet</h3>
+          <p>Add your first contract to get started</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTRACT DETAIL -->
+    <div id="view-contract" class="view">
+      <div class="breadcrumb">
+        <a onclick="showView('dashboard')">Dashboard</a>
+        <span>›</span>
+        <span id="detail-breadcrumb">Contract</span>
+      </div>
+      <div class="page-header">
+        <div>
+          <div class="page-title" id="detail-contract-name">—</div>
+          <div class="page-subtitle" id="detail-client-name">—</div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="openEditContractModal()">Edit</button>
+          <button class="btn btn-secondary btn-sm" onclick="openTaskModal()">+ Task</button>
+          <button class="btn btn-primary btn-sm" onclick="openTimerModal()">▶ Start Timer</button>
+        </div>
+      </div>
+
+      <div class="detail-header">
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
+          <div class="rate-badge" style="background:var(--accent-dim);border:1px solid rgba(74,222,128,0.2);color:var(--accent);font-family:var(--font-mono);font-size:0.85rem;padding:5px 14px;border-radius:20px;" id="detail-rate">$0/hr</div>
+          <div id="detail-status"></div>
+        </div>
+        <div class="detail-stats" id="detail-stats"></div>
+      </div>
+
+      <div class="section-label">Tasks</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th class="text-right">Estimated</th>
+              <th class="text-right">Actual</th>
+              <th class="text-right">Est. Value</th>
+              <th class="text-right">Act. Value</th>
+              <th class="text-right">Variance</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tasks-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="section-label">Time Logs</div>
+      <div style="display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <button class="btn btn-secondary btn-sm" onclick="toggleManualEntry()">+ Manual Entry</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportCSV()">↓ Export CSV</button>
+      </div>
+      <div class="inline-form" id="manual-entry-form">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Task</label>
+            <select class="form-select" id="manual-task-select"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Duration (hours)</label>
+            <input type="number" class="form-input" id="manual-duration" placeholder="e.g. 1.5" step="0.25" min="0.25">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Date</label>
+            <input type="date" class="form-input" id="manual-date">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Notes (optional)</label>
+            <input type="text" class="form-input" id="manual-notes" placeholder="What did you work on?">
+          </div>
+        </div>
+        <div class="form-actions" style="margin-top:12px;">
+          <button class="btn btn-secondary btn-sm" onclick="toggleManualEntry()">Cancel</button>
+          <button class="btn btn-primary btn-sm" onclick="saveManualEntry()">Save Entry</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Task</th>
+              <th class="text-right">Duration</th>
+              <th class="text-right">Value</th>
+              <th>Notes</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- REPORTS -->
+    <div id="view-reports" class="view">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Reports</div>
+          <div class="page-subtitle">Financial summary across all contracts</div>
+        </div>
+      </div>
+      <div id="reports-content"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="view-settings" class="view">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Settings</div>
+          <div class="page-subtitle">Connect your Google Sheet and configure defaults</div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Google Sheets Connection</div>
+        <div class="settings-card">
+          <div class="form-group">
+            <label class="form-label">Spreadsheet ID</label>
+            <input type="text" class="form-input" id="setting-sheet-id" placeholder="From your Google Sheet URL: /d/SPREADSHEET_ID/edit">
+            <div class="form-note">Found in your Google Sheet URL between /d/ and /edit</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Google OAuth Client ID</label>
+            <input type="text" class="form-input" id="setting-client-id" placeholder="xxxxx.apps.googleusercontent.com">
+            <div class="form-note">From Google Cloud Console → APIs & Services → Credentials</div>
+          </div>
+          <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="saveSettings()">Save & Connect</button>
+            <button class="btn btn-secondary" onclick="testConnection()">Test Connection</button>
+            <button class="btn btn-secondary" onclick="signOut()">Sign Out</button>
+          </div>
+          <div id="connection-status" class="connection-status neutral">
+            <span>●</span> Not connected — save your settings to connect
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Setup Guide</div>
+        <div class="settings-card" style="font-size:0.875rem;color:var(--text2);line-height:1.8;">
+          <p style="margin-bottom:12px;color:var(--text);font-weight:500;">Follow these steps to connect your Google Sheet:</p>
+          <ol style="padding-left:20px;">
+            <li>Create a new <strong style="color:var(--text)">Google Spreadsheet</strong></li>
+            <li>Create 3 sheets named exactly: <code style="background:var(--bg3);padding:1px 6px;border-radius:4px;font-family:var(--font-mono);font-size:0.8rem;">contracts</code>, <code style="background:var(--bg3);padding:1px 6px;border-radius:4px;font-family:var(--font-mono);font-size:0.8rem;">tasks</code>, <code style="background:var(--bg3);padding:1px 6px;border-radius:4px;font-family:var(--font-mono);font-size:0.8rem;">time_logs</code></li>
+            <li>Go to <strong style="color:var(--text)">Google Cloud Console</strong> → Enable the Google Sheets API</li>
+            <li>Create an <strong style="color:var(--text)">OAuth 2.0 Client ID</strong> (Web Application type)</li>
+            <li>Add your app URL as an <strong style="color:var(--text)">Authorized JavaScript Origin</strong></li>
+            <li>Paste the Spreadsheet ID and Client ID above, then click Save & Connect</li>
+          </ol>
+          <div style="margin-top:16px;padding:12px;background:var(--blue-dim);border:1px solid rgba(96,165,250,0.2);border-radius:var(--radius);color:var(--blue);font-size:0.82rem;">
+            💡 When deploying to GitHub Pages, add <code>https://yourusername.github.io</code> as an authorized origin in Google Cloud Console.
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Preferences</div>
+        <div class="settings-card">
+          <div class="form-group">
+            <label class="form-label">Default Hourly Rate ($)</label>
+            <input type="number" class="form-input" id="setting-default-rate" placeholder="e.g. 125" style="max-width:200px;">
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="savePreferences()" style="margin-top:8px;">Save Preferences</button>
+        </div>
+      </div>
+
+      <div class="settings-section">
+        <div class="settings-section-title">Local Data</div>
+        <div class="settings-card">
+          <p style="font-size:0.875rem;color:var(--text2);margin-bottom:14px;">Export or reset your locally cached app data.</p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-secondary btn-sm" onclick="exportAllData()">Export All Data (JSON)</button>
+            <button class="btn btn-danger btn-sm" onclick="clearLocalData()">Clear Local Cache</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODALS -->
+<!-- Contract Modal -->
+<div class="form-overlay" id="modal-contract">
+  <div class="form-modal">
+    <div class="modal-title" id="contract-modal-title">New Contract</div>
+    <div class="form-group">
+      <label class="form-label">Client Name</label>
+      <input type="text" class="form-input" id="contract-client" placeholder="e.g. Acme Corp">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contract Name</label>
+      <input type="text" class="form-input" id="contract-name" placeholder="e.g. Website Redesign Q1">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Hourly Rate ($)</label>
+        <input type="number" class="form-input" id="contract-rate" placeholder="125">
+      </div>
+      <div class="form-group" id="contract-status-group" style="display:none;">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="contract-status">
+          <option value="active">Active</option>
+          <option value="archived">Archived</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <textarea class="form-textarea" id="contract-notes" placeholder="Any relevant details..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-contract')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveContract()" id="contract-save-btn">Create Contract</button>
+    </div>
+  </div>
+</div>
+
+<!-- Task Modal -->
+<div class="form-overlay" id="modal-task">
+  <div class="form-modal">
+    <div class="modal-title" id="task-modal-title">New Task</div>
+    <div class="form-group">
+      <label class="form-label">Task Name</label>
+      <input type="text" class="form-input" id="task-name" placeholder="e.g. Build login page">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Estimated Hours</label>
+        <input type="number" class="form-input" id="task-estimated" placeholder="e.g. 4.5" step="0.25" min="0">
+      </div>
+      <div class="form-group" id="task-status-group" style="display:none;">
+        <label class="form-label">Status</label>
+        <select class="form-select" id="task-status">
+          <option value="not_started">Not Started</option>
+          <option value="in_progress">In Progress</option>
+          <option value="complete">Complete</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <textarea class="form-textarea" id="task-notes" placeholder="Scope, requirements..."></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-task')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveTask()" id="task-save-btn">Create Task</button>
+    </div>
+  </div>
+</div>
+
+<!-- Timer Start Modal -->
+<div class="form-overlay" id="modal-timer">
+  <div class="form-modal">
+    <div class="modal-title">Start Timer</div>
+    <div class="form-group">
+      <label class="form-label">Contract</label>
+      <select class="form-select" id="timer-contract-select" onchange="populateTimerTasks()"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Task</label>
+      <select class="form-select" id="timer-task-select"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes (optional)</label>
+      <input type="text" class="form-input" id="timer-notes" placeholder="What are you working on?">
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-timer')">Cancel</button>
+      <button class="btn btn-primary" onclick="startTimer()">▶ Start Timer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="form-overlay" id="modal-confirm">
+  <div class="form-modal" style="max-width:380px;">
+    <div class="modal-title" id="confirm-title">Are you sure?</div>
+    <p id="confirm-message" style="color:var(--text2);font-size:0.9rem;margin-bottom:24px;"></p>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-confirm')">Cancel</button>
+      <button class="btn btn-danger" id="confirm-action-btn">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let state = {
+  contracts: [],
+  tasks: [],
+  timeLogs: [],
+  activeTimer: null, // { taskId, contractId, startTime, notes, intervalId }
+  currentContractId: null,
+  editingContractId: null,
+  editingTaskId: null,
+  showArchived: false,
+  settings: {
+    sheetId: '',
+    clientId: '',
+    defaultRate: 100
+  },
+  sheetsReady: false,
+  tokenClient: null,
+  accessToken: null
+};
+
+// ============================================================
+// PERSISTENCE (localStorage)
+// ============================================================
+function saveState() {
+  const toSave = {
+    contracts: state.contracts,
+    tasks: state.tasks,
+    timeLogs: state.timeLogs,
+    settings: state.settings,
+    activeTimer: state.activeTimer ? {
+      taskId: state.activeTimer.taskId,
+      contractId: state.activeTimer.contractId,
+      startTime: state.activeTimer.startTime,
+      notes: state.activeTimer.notes
+    } : null
+  };
+  localStorage.setItem('billable_state', JSON.stringify(toSave));
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('billable_state');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state.contracts = parsed.contracts || [];
+      state.tasks = parsed.tasks || [];
+      state.timeLogs = parsed.timeLogs || [];
+      state.settings = { ...state.settings, ...parsed.settings };
+      if (parsed.activeTimer) {
+        state.activeTimer = parsed.activeTimer;
+        resumeTimer();
+      }
+    }
+  } catch(e) { console.error('Load state error', e); }
+}
+
+function loadSettingsUI() {
+  document.getElementById('setting-sheet-id').value = state.settings.sheetId || '';
+  document.getElementById('setting-client-id').value = state.settings.clientId || '';
+  document.getElementById('setting-default-rate').value = state.settings.defaultRate || 100;
+}
+
+// ============================================================
+// GOOGLE SHEETS API
+// ============================================================
+const SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets';
+
+async function initGoogleAuth() {
+  if (!state.settings.clientId || !state.settings.sheetId) return;
+  if (!window.google) { return; }
+
+  state.tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: state.settings.clientId,
+    scope: 'https://www.googleapis.com/auth/spreadsheets',
+    callback: (resp) => {
+      if (resp.error) { showToast('Auth error: ' + resp.error, 'error'); return; }
+      state.accessToken = resp.access_token;
+      state.sheetsReady = true;
+      showToast('Connected to Google Sheets ✓', 'success');
+      updateConnectionStatus(true);
+      loadFromSheets();
+    }
+  });
+
+  // Try silent token first
+  state.tokenClient.requestAccessToken({ prompt: '' });
+}
+
+function sheetsHeaders() {
+  return { 'Authorization': `Bearer ${state.accessToken}`, 'Content-Type': 'application/json' };
+}
+
+async function sheetsRead(sheetName) {
+  if (!state.sheetsReady) return [];
+  try {
+    const r = await fetch(`${SHEETS_BASE}/${state.settings.sheetId}/values/${sheetName}?majorDimension=ROWS`, { headers: sheetsHeaders() });
+    const d = await r.json();
+    const rows = (d.values || []).slice(1); // skip header
+    return rows;
+  } catch(e) { console.error('Sheets read error', e); return []; }
+}
+
+async function sheetsAppend(sheetName, values) {
+  if (!state.sheetsReady) return;
+  try {
+    await fetch(`${SHEETS_BASE}/${state.settings.sheetId}/values/${sheetName}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+      method: 'POST', headers: sheetsHeaders(),
+      body: JSON.stringify({ values: [values] })
+    });
+  } catch(e) { showToast('Sheet write error. Data saved locally.', 'error'); }
+}
+
+async function sheetsUpdate(sheetName, rowIndex, values) {
+  if (!state.sheetsReady) return;
+  const row = rowIndex + 2; // +1 header, +1 1-based
+  try {
+    await fetch(`${SHEETS_BASE}/${state.settings.sheetId}/values/${sheetName}!A${row}:G${row}?valueInputOption=RAW`, {
+      method: 'PUT', headers: sheetsHeaders(),
+      body: JSON.stringify({ values: [values] })
+    });
+  } catch(e) { showToast('Sheet update error. Data saved locally.', 'error'); }
+}
+
+async function sheetsDelete(sheetName, rowIndex) {
+  if (!state.sheetsReady) return;
+  // Get sheet ID first
+  try {
+    const metaR = await fetch(`${SHEETS_BASE}/${state.settings.sheetId}?fields=sheets.properties`, { headers: sheetsHeaders() });
+    const meta = await metaR.json();
+    const sheet = meta.sheets.find(s => s.properties.title === sheetName);
+    if (!sheet) return;
+    const sheetId = sheet.properties.sheetId;
+    const row = rowIndex + 1; // +1 for header
+    await fetch(`${SHEETS_BASE}/${state.settings.sheetId}:batchUpdate`, {
+      method: 'POST', headers: sheetsHeaders(),
+      body: JSON.stringify({ requests: [{ deleteDimension: { range: {
+        sheetId, dimension: 'ROWS', startIndex: row, endIndex: row + 1
+      }}}]})
+    });
+  } catch(e) { showToast('Sheet delete error.', 'error'); }
+}
+
+async function loadFromSheets() {
+  showToast('Loading from Google Sheets...', 'info');
+  try {
+    const [cRows, tRows, lRows] = await Promise.all([
+      sheetsRead('contracts'), sheetsRead('tasks'), sheetsRead('time_logs')
+    ]);
+    state.contracts = cRows.map(r => ({ contract_id:r[0], client_name:r[1], contract_name:r[2], hourly_rate:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'' }));
+    state.tasks = tRows.map(r => ({ task_id:r[0], contract_id:r[1], task_name:r[2], estimated_hours:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'' }));
+    state.timeLogs = lRows.map(r => ({ log_id:r[0], task_id:r[1], contract_id:r[2], start_time:r[3], end_time:r[4], duration_minutes:parseFloat(r[5])||0, notes:r[6]||'' }));
+    saveState();
+    renderDashboard();
+    showToast('Synced from Google Sheets ✓', 'success');
+  } catch(e) { showToast('Error loading from Sheets', 'error'); }
+}
+
+async function initHeadersIfNeeded() {
+  if (!state.sheetsReady) return;
+  // This is optional — user sets up headers manually per setup guide
+}
+
+// ============================================================
+// UUID
+// ============================================================
+function uuid(prefix) {
+  return prefix + '_' + Math.random().toString(36).slice(2,10) + Date.now().toString(36);
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showView(name) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + name).classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'reports') renderReports();
+  if (name === 'settings') loadSettingsUI();
+}
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+function renderDashboard() {
+  const grid = document.getElementById('contracts-grid');
+  let contracts = state.contracts.filter(c => state.showArchived ? true : c.status === 'active');
+  if (!contracts.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1"><div class="empty-icon">⚡</div><h3>No contracts yet</h3><p>Click "+ Contract" to get started</p></div>`;
+    return;
+  }
+  grid.innerHTML = contracts.map(c => contractCard(c)).join('');
+}
+
+function contractCard(c) {
+  const tasks = state.tasks.filter(t => t.contract_id === c.contract_id);
+  const logs = state.timeLogs.filter(l => l.contract_id === c.contract_id);
+  const estHrs = tasks.reduce((a,t) => a + t.estimated_hours, 0);
+  const actMins = logs.reduce((a,l) => a + l.duration_minutes, 0);
+  const actHrs = actMins / 60;
+  const estVal = estHrs * c.hourly_rate;
+  const actVal = actHrs * c.hourly_rate;
+  const pct = estHrs > 0 ? Math.min((actHrs / estHrs) * 100, 150) : 0;
+  const isOver = actHrs > estHrs;
+  const complete = tasks.filter(t => t.status === 'complete').length;
+
+  return `<div class="contract-card" onclick="openContract('${c.contract_id}')">
+    <div class="card-header">
+      <div>
+        <div class="client-name">${esc(c.client_name)}</div>
+        <div class="contract-name">${esc(c.contract_name)}</div>
+      </div>
+      <div class="rate-badge">$${c.hourly_rate}/hr</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill ${isOver?'over':'under'}" style="width:${Math.min(pct,100)}%"></div></div>
+    <div class="card-stats">
+      <div class="stat">
+        <div class="stat-label">Est. Value</div>
+        <div class="stat-value money">${fmtMoney(estVal)}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Actual Value</div>
+        <div class="stat-value ${isOver?'over':actHrs>0?'under':'neutral'}">${fmtMoney(actVal)}</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Est. Hours</div>
+        <div class="stat-value mono">${estHrs.toFixed(1)}h</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Actual Hours</div>
+        <div class="stat-value mono ${isOver?'over':actHrs>0?'under':'neutral'}">${actHrs.toFixed(2)}h</div>
+      </div>
+    </div>
+    <div class="card-footer">
+      <div class="task-count">${tasks.length} tasks · ${complete} done${c.status==='archived'?' · <span style="color:var(--text3)">archived</span>':''}</div>
+      ${c.status==='active'?`<button class="btn-start-timer" onclick="event.stopPropagation();openTimerModalForContract('${c.contract_id}')">▶ Timer</button>`:''}
+    </div>
+  </div>`;
+}
+
+function toggleArchived() {
+  state.showArchived = !state.showArchived;
+  const tog = document.getElementById('archived-toggle');
+  tog.classList.toggle('on', state.showArchived);
+  renderDashboard();
+}
+
+// ============================================================
+// CONTRACT DETAIL
+// ============================================================
+function openContract(contractId) {
+  state.currentContractId = contractId;
+  showView('contract');
+  renderContractDetail();
+}
+
+function renderContractDetail() {
+  const c = state.contracts.find(c => c.contract_id === state.currentContractId);
+  if (!c) return;
+  document.getElementById('detail-breadcrumb').textContent = c.contract_name;
+  document.getElementById('detail-contract-name').textContent = c.contract_name;
+  document.getElementById('detail-client-name').textContent = c.client_name;
+  document.getElementById('detail-rate').textContent = `$${c.hourly_rate}/hr`;
+  document.getElementById('detail-status').innerHTML = statusBadge(c.status === 'active' ? 'active' : 'archived');
+
+  const tasks = state.tasks.filter(t => t.contract_id === c.contract_id);
+  const logs = state.timeLogs.filter(l => l.contract_id === c.contract_id);
+  const estHrs = tasks.reduce((a,t) => a + t.estimated_hours, 0);
+  const actMins = logs.reduce((a,l) => a + l.duration_minutes, 0);
+  const actHrs = actMins / 60;
+
+  document.getElementById('detail-stats').innerHTML = `
+    <div class="detail-stat"><div class="label">Est. Hours</div><div class="value">${estHrs.toFixed(1)}h</div></div>
+    <div class="detail-stat"><div class="label">Actual Hours</div><div class="value" style="color:${actHrs>estHrs?'var(--danger)':'var(--accent)'}">${actHrs.toFixed(2)}h</div></div>
+    <div class="detail-stat"><div class="label">Est. Value</div><div class="value">${fmtMoney(estHrs * c.hourly_rate)}</div></div>
+    <div class="detail-stat"><div class="label">Actual Value</div><div class="value" style="color:${actHrs>estHrs?'var(--danger)':'var(--accent)'}">${fmtMoney(actHrs * c.hourly_rate)}</div></div>
+    <div class="detail-stat"><div class="label">Tasks</div><div class="value">${tasks.length}</div></div>
+    <div class="detail-stat"><div class="label">Log Entries</div><div class="value">${logs.length}</div></div>
+  `;
+
+  // Tasks table
+  const tbody = document.getElementById('tasks-tbody');
+  if (!tasks.length) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:40px;color:var(--text3);">No tasks yet — click "+ Task" to add one</td></tr>`;
+  } else {
+    tbody.innerHTML = tasks.map(t => {
+      const tLogs = logs.filter(l => l.task_id === t.task_id);
+      const actMins = tLogs.reduce((a,l) => a + l.duration_minutes, 0);
+      const actHrs = actMins / 60;
+      const estVal = t.estimated_hours * c.hourly_rate;
+      const actVal = actHrs * c.hourly_rate;
+      const diff = actHrs - t.estimated_hours;
+      const isTimerActive = state.activeTimer && state.activeTimer.taskId === t.task_id;
+      return `<tr>
+        <td>${esc(t.task_name)}${isTimerActive?` <span style="color:var(--accent);font-size:0.75rem;font-family:var(--font-mono);">● live</span>`:''}</td>
+        <td class="text-right mono">${t.estimated_hours.toFixed(1)}h</td>
+        <td class="text-right mono">${actHrs.toFixed(2)}h</td>
+        <td class="text-right mono">${fmtMoney(estVal)}</td>
+        <td class="text-right mono">${fmtMoney(actVal)}</td>
+        <td class="text-right">${varPill(diff)}</td>
+        <td>${taskStatusBadge(t.status)}</td>
+        <td>
+          <div class="row-actions">
+            <button class="btn btn-secondary btn-sm btn-icon" title="Edit" onclick="openEditTaskModal('${t.task_id}')">✎</button>
+            <button class="btn btn-danger btn-sm btn-icon" title="Delete" onclick="confirmDeleteTask('${t.task_id}')">✕</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Logs table
+  renderLogsTable(c, logs, tasks);
+
+  // Populate manual entry
+  const sel = document.getElementById('manual-task-select');
+  sel.innerHTML = tasks.map(t => `<option value="${t.task_id}">${esc(t.task_name)}</option>`).join('');
+  document.getElementById('manual-date').value = new Date().toISOString().slice(0,10);
+}
+
+function renderLogsTable(c, logs, tasks) {
+  const tbody = document.getElementById('logs-tbody');
+  const sorted = [...logs].sort((a,b) => new Date(b.start_time) - new Date(a.start_time));
+  if (!sorted.length) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:40px;color:var(--text3);">No time logged yet — start a timer or add a manual entry</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = sorted.map(l => {
+    const task = tasks.find(t => t.task_id === l.task_id);
+    const hrs = l.duration_minutes / 60;
+    const val = hrs * c.hourly_rate;
+    const date = l.start_time ? new Date(l.start_time).toLocaleDateString('en-US', {month:'short',day:'numeric'}) : '—';
+    return `<tr>
+      <td class="mono" style="color:var(--text2);font-size:0.82rem;">${date}</td>
+      <td>${task ? esc(task.task_name) : '<span style="color:var(--text3)">Unknown</span>'}</td>
+      <td class="text-right mono">${fmtDuration(l.duration_minutes)}</td>
+      <td class="text-right mono">${fmtMoney(val)}</td>
+      <td style="color:var(--text2);font-size:0.85rem;">${esc(l.notes||'')}</td>
+      <td>
+        <div class="row-actions">
+          <button class="btn btn-danger btn-sm btn-icon" title="Delete" onclick="confirmDeleteLog('${l.log_id}')">✕</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// CONTRACT CRUD
+// ============================================================
+function openContractModal() {
+  state.editingContractId = null;
+  document.getElementById('contract-modal-title').textContent = 'New Contract';
+  document.getElementById('contract-save-btn').textContent = 'Create Contract';
+  document.getElementById('contract-client').value = '';
+  document.getElementById('contract-name').value = '';
+  document.getElementById('contract-rate').value = state.settings.defaultRate || '';
+  document.getElementById('contract-notes').value = '';
+  document.getElementById('contract-status-group').style.display = 'none';
+  openModal('modal-contract');
+}
+
+function openEditContractModal() {
+  const c = state.contracts.find(c => c.contract_id === state.currentContractId);
+  if (!c) return;
+  state.editingContractId = c.contract_id;
+  document.getElementById('contract-modal-title').textContent = 'Edit Contract';
+  document.getElementById('contract-save-btn').textContent = 'Save Changes';
+  document.getElementById('contract-client').value = c.client_name;
+  document.getElementById('contract-name').value = c.contract_name;
+  document.getElementById('contract-rate').value = c.hourly_rate;
+  document.getElementById('contract-notes').value = c.notes || '';
+  document.getElementById('contract-status').value = c.status;
+  document.getElementById('contract-status-group').style.display = 'block';
+  openModal('modal-contract');
+}
+
+async function saveContract() {
+  const client = document.getElementById('contract-client').value.trim();
+  const name = document.getElementById('contract-name').value.trim();
+  const rate = parseFloat(document.getElementById('contract-rate').value) || 0;
+  const notes = document.getElementById('contract-notes').value.trim();
+  const status = document.getElementById('contract-status').value || 'active';
+  if (!client || !name) { showToast('Client and contract name are required', 'error'); return; }
+
+  if (state.editingContractId) {
+    const idx = state.contracts.findIndex(c => c.contract_id === state.editingContractId);
+    if (idx >= 0) {
+      state.contracts[idx] = { ...state.contracts[idx], client_name:client, contract_name:name, hourly_rate:rate, notes, status };
+      const c = state.contracts[idx];
+      await sheetsUpdate('contracts', idx, [c.contract_id, c.client_name, c.contract_name, c.hourly_rate, c.status, c.created_at, c.notes]);
+      showToast('Contract updated', 'success');
+    }
+  } else {
+    const c = { contract_id: uuid('ctr'), client_name:client, contract_name:name, hourly_rate:rate, status:'active', created_at: new Date().toISOString(), notes };
+    state.contracts.push(c);
+    await sheetsAppend('contracts', [c.contract_id, c.client_name, c.contract_name, c.hourly_rate, c.status, c.created_at, c.notes]);
+    showToast('Contract created ✓', 'success');
+  }
+  saveState();
+  closeModal('modal-contract');
+  if (state.currentContractId && state.editingContractId) renderContractDetail();
+  else renderDashboard();
+}
+
+// ============================================================
+// TASK CRUD
+// ============================================================
+function openTaskModal() {
+  state.editingTaskId = null;
+  document.getElementById('task-modal-title').textContent = 'New Task';
+  document.getElementById('task-save-btn').textContent = 'Create Task';
+  document.getElementById('task-name').value = '';
+  document.getElementById('task-estimated').value = '';
+  document.getElementById('task-notes').value = '';
+  document.getElementById('task-status-group').style.display = 'none';
+  openModal('modal-task');
+}
+
+function openEditTaskModal(taskId) {
+  const t = state.tasks.find(t => t.task_id === taskId);
+  if (!t) return;
+  state.editingTaskId = taskId;
+  document.getElementById('task-modal-title').textContent = 'Edit Task';
+  document.getElementById('task-save-btn').textContent = 'Save Changes';
+  document.getElementById('task-name').value = t.task_name;
+  document.getElementById('task-estimated').value = t.estimated_hours;
+  document.getElementById('task-notes').value = t.notes || '';
+  document.getElementById('task-status').value = t.status;
+  document.getElementById('task-status-group').style.display = 'block';
+  openModal('modal-task');
+}
+
+async function saveTask() {
+  const name = document.getElementById('task-name').value.trim();
+  const est = parseFloat(document.getElementById('task-estimated').value) || 0;
+  const notes = document.getElementById('task-notes').value.trim();
+  const status = document.getElementById('task-status').value || 'not_started';
+  if (!name) { showToast('Task name is required', 'error'); return; }
+
+  if (state.editingTaskId) {
+    const idx = state.tasks.findIndex(t => t.task_id === state.editingTaskId);
+    if (idx >= 0) {
+      state.tasks[idx] = { ...state.tasks[idx], task_name:name, estimated_hours:est, notes, status };
+      const t = state.tasks[idx];
+      await sheetsUpdate('tasks', idx, [t.task_id, t.contract_id, t.task_name, t.estimated_hours, t.status, t.created_at, t.notes]);
+      showToast('Task updated', 'success');
+    }
+  } else {
+    const t = { task_id: uuid('tsk'), contract_id: state.currentContractId, task_name:name, estimated_hours:est, status:'not_started', created_at:new Date().toISOString(), notes };
+    state.tasks.push(t);
+    await sheetsAppend('tasks', [t.task_id, t.contract_id, t.task_name, t.estimated_hours, t.status, t.created_at, t.notes]);
+    showToast('Task created ✓', 'success');
+  }
+  saveState();
+  closeModal('modal-task');
+  renderContractDetail();
+}
+
+function confirmDeleteTask(taskId) {
+  const t = state.tasks.find(t => t.task_id === taskId);
+  if (!t) return;
+  showConfirm(`Delete task "${t.task_name}"?`, 'This will also delete all time logs for this task. This cannot be undone.', async () => {
+    const idx = state.tasks.findIndex(t => t.task_id === taskId);
+    await sheetsDelete('tasks', idx);
+    state.tasks = state.tasks.filter(t => t.task_id !== taskId);
+    // Remove associated logs
+    const logIdxs = state.timeLogs.map((l,i) => l.task_id === taskId ? i : -1).filter(i=>i>=0).reverse();
+    for (const i of logIdxs) await sheetsDelete('time_logs', i);
+    state.timeLogs = state.timeLogs.filter(l => l.task_id !== taskId);
+    saveState();
+    renderContractDetail();
+    showToast('Task deleted', 'success');
+  });
+}
+
+// ============================================================
+// TIMER
+// ============================================================
+function openTimerModal() {
+  populateTimerContracts();
+  openModal('modal-timer');
+}
+
+function openTimerModalForContract(contractId) {
+  populateTimerContracts(contractId);
+  populateTimerTasks();
+  openModal('modal-timer');
+}
+
+function populateTimerContracts(preselect) {
+  const sel = document.getElementById('timer-contract-select');
+  const active = state.contracts.filter(c => c.status === 'active');
+  sel.innerHTML = active.map(c => `<option value="${c.contract_id}" ${c.contract_id===preselect?'selected':''}>${esc(c.client_name)} — ${esc(c.contract_name)}</option>`).join('');
+  populateTimerTasks();
+}
+
+function populateTimerTasks() {
+  const contractId = document.getElementById('timer-contract-select').value;
+  const sel = document.getElementById('timer-task-select');
+  const tasks = state.tasks.filter(t => t.contract_id === contractId && t.status !== 'complete');
+  sel.innerHTML = tasks.length
+    ? tasks.map(t => `<option value="${t.task_id}">${esc(t.task_name)}</option>`).join('')
+    : `<option value="">— No tasks available —</option>`;
+}
+
+function startTimer() {
+  if (state.activeTimer) {
+    showToast('Stop the current timer first', 'error');
+    return;
+  }
+  const contractId = document.getElementById('timer-contract-select').value;
+  const taskId = document.getElementById('timer-task-select').value;
+  const notes = document.getElementById('timer-notes').value.trim();
+  if (!taskId) { showToast('Please select a task', 'error'); return; }
+
+  state.activeTimer = { taskId, contractId, startTime: new Date().toISOString(), notes, intervalId: null };
+  closeModal('modal-timer');
+  startTimerDisplay();
+  saveState();
+
+  // Update task status to in_progress
+  const tIdx = state.tasks.findIndex(t => t.task_id === taskId);
+  if (tIdx >= 0 && state.tasks[tIdx].status === 'not_started') {
+    state.tasks[tIdx].status = 'in_progress';
+    sheetsUpdate('tasks', tIdx, Object.values(state.tasks[tIdx]));
+    saveState();
+  }
+  showToast('Timer started ▶', 'success');
+  if (state.currentContractId) renderContractDetail();
+}
+
+function startTimerDisplay() {
+  const banner = document.getElementById('timer-banner');
+  banner.classList.add('active');
+  const task = state.tasks.find(t => t.task_id === state.activeTimer.taskId);
+  const contract = state.contracts.find(c => c.contract_id === state.activeTimer.contractId);
+  document.getElementById('timer-task-name').textContent = task ? task.task_name : 'Unknown Task';
+  document.getElementById('timer-contract-name').textContent = contract ? contract.contract_name : 'Unknown Contract';
+
+  const update = () => {
+    const elapsed = Date.now() - new Date(state.activeTimer.startTime).getTime();
+    document.getElementById('timer-display').textContent = fmtElapsed(elapsed);
+  };
+  update();
+  state.activeTimer.intervalId = setInterval(update, 1000);
+}
+
+function resumeTimer() {
+  if (state.activeTimer) startTimerDisplay();
+}
+
+async function stopTimer() {
+  if (!state.activeTimer) return;
+  clearInterval(state.activeTimer.intervalId);
+  const endTime = new Date().toISOString();
+  const startTime = state.activeTimer.startTime;
+  const durationMs = new Date(endTime) - new Date(startTime);
+  const durationMinutes = durationMs / 60000;
+
+  const log = {
+    log_id: uuid('log'),
+    task_id: state.activeTimer.taskId,
+    contract_id: state.activeTimer.contractId,
+    start_time: startTime,
+    end_time: endTime,
+    duration_minutes: parseFloat(durationMinutes.toFixed(2)),
+    notes: state.activeTimer.notes || ''
+  };
+  state.timeLogs.push(log);
+  await sheetsAppend('time_logs', [log.log_id, log.task_id, log.contract_id, log.start_time, log.end_time, log.duration_minutes, log.notes]);
+
+  document.getElementById('timer-banner').classList.remove('active');
+  state.activeTimer = null;
+  saveState();
+  showToast(`Logged ${fmtDuration(durationMinutes)} ✓`, 'success');
+  if (state.currentContractId) renderContractDetail();
+  else renderDashboard();
+}
+
+// ============================================================
+// MANUAL TIME ENTRY
+// ============================================================
+function toggleManualEntry() {
+  const form = document.getElementById('manual-entry-form');
+  form.classList.toggle('active');
+}
+
+async function saveManualEntry() {
+  const taskId = document.getElementById('manual-task-select').value;
+  const durationHours = parseFloat(document.getElementById('manual-duration').value);
+  const date = document.getElementById('manual-date').value;
+  const notes = document.getElementById('manual-notes').value.trim();
+  if (!taskId || !durationHours || durationHours <= 0) { showToast('Task and duration are required', 'error'); return; }
+  const task = state.tasks.find(t => t.task_id === taskId);
+  if (!task) return;
+
+  const startTime = date ? new Date(date + 'T09:00:00').toISOString() : new Date().toISOString();
+  const endTime = new Date(new Date(startTime).getTime() + durationHours * 3600000).toISOString();
+  const durationMinutes = durationHours * 60;
+
+  const log = {
+    log_id: uuid('log'),
+    task_id: taskId,
+    contract_id: state.currentContractId,
+    start_time: startTime,
+    end_time: endTime,
+    duration_minutes: parseFloat(durationMinutes.toFixed(2)),
+    notes
+  };
+  state.timeLogs.push(log);
+  await sheetsAppend('time_logs', [log.log_id, log.task_id, log.contract_id, log.start_time, log.end_time, log.duration_minutes, log.notes]);
+  saveState();
+  toggleManualEntry();
+  renderContractDetail();
+  showToast(`Manual entry saved: ${fmtDuration(durationMinutes)} ✓`, 'success');
+}
+
+// ============================================================
+// DELETE LOG
+// ============================================================
+function confirmDeleteLog(logId) {
+  showConfirm('Delete this time entry?', 'This cannot be undone.', async () => {
+    const idx = state.timeLogs.findIndex(l => l.log_id === logId);
+    await sheetsDelete('time_logs', idx);
+    state.timeLogs = state.timeLogs.filter(l => l.log_id !== logId);
+    saveState();
+    renderContractDetail();
+    showToast('Entry deleted', 'success');
+  });
+}
+
+// ============================================================
+// EXPORT CSV
+// ============================================================
+function exportCSV() {
+  const c = state.contracts.find(c => c.contract_id === state.currentContractId);
+  if (!c) return;
+  const logs = state.timeLogs.filter(l => l.contract_id === state.currentContractId);
+  const tasks = state.tasks.filter(t => t.contract_id === state.currentContractId);
+  const rows = [['Log ID','Task','Start Time','End Time','Duration (min)','Duration (hrs)','Value ($)','Notes']];
+  logs.forEach(l => {
+    const task = tasks.find(t => t.task_id === l.task_id);
+    const hrs = l.duration_minutes / 60;
+    rows.push([l.log_id, task?task.task_name:'', l.start_time, l.end_time, l.duration_minutes.toFixed(2), hrs.toFixed(4), (hrs*c.hourly_rate).toFixed(2), l.notes]);
+  });
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `${c.client_name}-${c.contract_name}-logs.csv`;
+  a.click(); URL.revokeObjectURL(url);
+  showToast('CSV exported ✓', 'success');
+}
+
+// ============================================================
+// REPORTS
+// ============================================================
+function renderReports() {
+  const el = document.getElementById('reports-content');
+  if (!state.contracts.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">📊</div><h3>No data yet</h3><p>Create contracts and log time to see reports</p></div>`;
+    return;
+  }
+  let html = `<div class="table-wrap"><table>
+    <thead><tr>
+      <th>Client</th><th>Contract</th><th>Rate</th>
+      <th class="text-right">Est. Hrs</th><th class="text-right">Act. Hrs</th>
+      <th class="text-right">Est. Value</th><th class="text-right">Act. Value</th>
+      <th class="text-right">Variance</th><th>Status</th>
+    </tr></thead><tbody>`;
+  state.contracts.forEach(c => {
+    const tasks = state.tasks.filter(t => t.contract_id === c.contract_id);
+    const logs = state.timeLogs.filter(l => l.contract_id === c.contract_id);
+    const estHrs = tasks.reduce((a,t) => a+t.estimated_hours, 0);
+    const actMins = logs.reduce((a,l) => a+l.duration_minutes, 0);
+    const actHrs = actMins / 60;
+    const diff = actHrs - estHrs;
+    html += `<tr>
+      <td>${esc(c.client_name)}</td>
+      <td>${esc(c.contract_name)}</td>
+      <td class="mono">$${c.hourly_rate}/hr</td>
+      <td class="text-right mono">${estHrs.toFixed(1)}h</td>
+      <td class="text-right mono">${actHrs.toFixed(2)}h</td>
+      <td class="text-right mono">${fmtMoney(estHrs*c.hourly_rate)}</td>
+      <td class="text-right mono">${fmtMoney(actHrs*c.hourly_rate)}</td>
+      <td class="text-right">${varPill(diff)}</td>
+      <td>${statusBadge(c.status)}</td>
+    </tr>`;
+  });
+
+  // Totals
+  const totalEst = state.contracts.reduce((a,c) => {
+    const tasks = state.tasks.filter(t => t.contract_id === c.contract_id);
+    return a + tasks.reduce((b,t) => b + t.estimated_hours * c.hourly_rate, 0);
+  }, 0);
+  const totalAct = state.contracts.reduce((a,c) => {
+    const logs = state.timeLogs.filter(l => l.contract_id === c.contract_id);
+    return a + logs.reduce((b,l) => b + (l.duration_minutes/60) * c.hourly_rate, 0);
+  }, 0);
+
+  html += `<tr style="border-top:2px solid var(--border2);font-weight:600;">
+    <td colspan="5" style="color:var(--text2);">TOTAL</td>
+    <td class="text-right mono">${fmtMoney(totalEst)}</td>
+    <td class="text-right mono" style="color:${totalAct>totalEst?'var(--danger)':'var(--accent)'}">${fmtMoney(totalAct)}</td>
+    <td class="text-right">${varPill(totalAct-totalEst, true)}</td>
+    <td></td>
+  </tr>`;
+  html += `</tbody></table></div>`;
+  el.innerHTML = html;
+}
+
+// ============================================================
+// SETTINGS
+// ============================================================
+function saveSettings() {
+  state.settings.sheetId = document.getElementById('setting-sheet-id').value.trim();
+  state.settings.clientId = document.getElementById('setting-client-id').value.trim();
+  saveState();
+
+  if (!state.settings.sheetId || !state.settings.clientId) {
+    showToast('Please enter both Spreadsheet ID and Client ID', 'error');
+    return;
+  }
+
+  // Load GIS if not loaded
+  if (!window.google) {
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.onload = initGoogleAuth;
+    document.head.appendChild(script);
+  } else {
+    initGoogleAuth();
+  }
+
+  if (state.tokenClient) {
+    state.tokenClient.requestAccessToken({ prompt: 'consent' });
+  }
+}
+
+function savePreferences() {
+  state.settings.defaultRate = parseFloat(document.getElementById('setting-default-rate').value) || 100;
+  saveState();
+  showToast('Preferences saved ✓', 'success');
+}
+
+function testConnection() {
+  if (!state.sheetsReady) {
+    showToast('Not connected — save settings first', 'error');
+    return;
+  }
+  sheetsRead('contracts').then(rows => {
+    showToast(`Connection OK — ${rows.length} contract rows found ✓`, 'success');
+    updateConnectionStatus(true);
+  }).catch(() => {
+    showToast('Connection failed', 'error');
+    updateConnectionStatus(false);
+  });
+}
+
+function signOut() {
+  if (window.google && state.accessToken) {
+    google.accounts.oauth2.revoke(state.accessToken);
+  }
+  state.accessToken = null;
+  state.sheetsReady = false;
+  state.tokenClient = null;
+  updateConnectionStatus(false);
+  showToast('Signed out', 'info');
+}
+
+function updateConnectionStatus(ok) {
+  const el = document.getElementById('connection-status');
+  if (ok) {
+    el.className = 'connection-status connected';
+    el.innerHTML = '<span>●</span> Connected to Google Sheets';
+  } else {
+    el.className = 'connection-status error';
+    el.innerHTML = '<span>●</span> Not connected';
+  }
+}
+
+function exportAllData() {
+  const data = { contracts: state.contracts, tasks: state.tasks, timeLogs: state.timeLogs, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='billable-export.json'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Data exported ✓', 'success');
+}
+
+function clearLocalData() {
+  showConfirm('Clear local cache?', 'This removes locally cached data. Your Google Sheet data is unaffected.', () => {
+    localStorage.removeItem('billable_state');
+    location.reload();
+  });
+}
+
+// ============================================================
+// MODAL HELPERS
+// ============================================================
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+let _confirmCallback = null;
+function showConfirm(title, msg, cb) {
+  document.getElementById('confirm-title').textContent = title;
+  document.getElementById('confirm-message').textContent = msg;
+  _confirmCallback = cb;
+  document.getElementById('confirm-action-btn').onclick = () => { closeModal('modal-confirm'); if(_confirmCallback) _confirmCallback(); };
+  openModal('modal-confirm');
+}
+
+// Close modals on backdrop click
+document.querySelectorAll('.form-overlay').forEach(overlay => {
+  overlay.addEventListener('click', e => { if(e.target === overlay) closeModal(overlay.id); });
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.form-overlay.active').forEach(m => closeModal(m.id));
+});
+
+// ============================================================
+// TOAST
+// ============================================================
+function showToast(msg, type='info') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const icon = type==='success'?'✓':type==='error'?'✕':'ℹ';
+  toast.innerHTML = `<span style="font-family:var(--font-mono)">${icon}</span> ${msg}`;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity='0'; toast.style.transition='opacity 0.3s'; setTimeout(()=>toast.remove(), 300); }, 3500);
+}
+
+// ============================================================
+// FORMAT HELPERS
+// ============================================================
+function fmtMoney(v) { return '$' + v.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,','); }
+function fmtDuration(mins) {
+  const h = Math.floor(mins/60), m = Math.floor(mins%60), s = Math.floor((mins*60)%60);
+  if (h > 0) return `${h}h ${m.toString().padStart(2,'0')}m`;
+  return `${m}m ${s.toString().padStart(2,'0')}s`;
+}
+function fmtElapsed(ms) {
+  const s = Math.floor(ms/1000), m = Math.floor(s/60), h = Math.floor(m/60);
+  return `${h.toString().padStart(2,'0')}:${(m%60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+}
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function varPill(diff, isMoney=false) {
+  if (Math.abs(diff) < 0.01) return `<span class="var-pill var-even">~0</span>`;
+  const sign = diff > 0 ? '+' : '';
+  const val = isMoney ? fmtMoney(diff) : `${sign}${diff.toFixed(2)}h`;
+  return `<span class="var-pill ${diff>0?'var-over':'var-under'}">${diff>0?'+':''}${isMoney?fmtMoney(diff):diff.toFixed(2)+(isMoney?'':'h')}</span>`;
+}
+function statusBadge(s) {
+  if (s==='active') return `<span class="badge badge-active"><span class="badge-dot"></span>active</span>`;
+  return `<span class="badge badge-archived"><span class="badge-dot"></span>${s}</span>`;
+}
+function taskStatusBadge(s) {
+  if (s==='not_started') return `<span class="badge badge-done"><span class="badge-dot"></span>not started</span>`;
+  if (s==='in_progress') return `<span class="badge badge-pending"><span class="badge-dot"></span>in progress</span>`;
+  return `<span class="badge badge-active"><span class="badge-dot"></span>complete</span>`;
+}
+
+// ============================================================
+// INIT
+// ============================================================
+loadState();
+renderDashboard();
+
+// Try to load GIS if client ID exists
+if (state.settings.clientId) {
+  const script = document.createElement('script');
+  script.src = 'https://accounts.google.com/gsi/client';
+  script.onload = initGoogleAuth;
+  document.head.appendChild(script);
+}
+</script>
+</body>
+</html>
