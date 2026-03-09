@@ -509,7 +509,9 @@
     </div>
     <div class="nav-right">
       <button class="nav-btn" onclick="showView('dashboard')">Dashboard</button>
+      <button class="nav-btn" onclick="showView('weekly')">Weekly</button>
       <button class="nav-btn" onclick="showView('reports')">Reports</button>
+      <button class="nav-btn" onclick="showView('invoices')">Invoices</button>
       <button class="nav-btn" onclick="showView('settings')">Settings</button>
       <button class="nav-btn primary" onclick="openContractModal()">+ Contract</button>
     </div>
@@ -662,12 +664,49 @@
       </div>
     </div>
 
+    <!-- WEEKLY SUMMARY -->
+    <div id="view-weekly" class="view">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Weekly Summary</div>
+          <div class="page-subtitle" id="weekly-range-label">—</div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="shiftWeek(-1)">← Prev</button>
+          <button class="btn btn-secondary btn-sm" onclick="shiftWeek(0)">This Week</button>
+          <button class="btn btn-secondary btn-sm" onclick="shiftWeek(1)">Next →</button>
+        </div>
+      </div>
+      <div id="weekly-stats" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px;margin-bottom:28px;"></div>
+      <div class="section-label">Hours by Contract This Week</div>
+      <div id="weekly-bars" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;margin-bottom:24px;"></div>
+      <div class="section-label">Daily Breakdown</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Day</th><th>Contract</th><th>Task</th><th class="text-right">Hours</th><th class="text-right">Value</th><th>Notes</th></tr></thead>
+          <tbody id="weekly-logs-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- INVOICES -->
+    <div id="view-invoices" class="view">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Invoices</div>
+          <div class="page-subtitle">Generate and track client invoices</div>
+        </div>
+        <button class="btn btn-primary" onclick="openNewInvoiceModal()">+ New Invoice</button>
+      </div>
+      <div id="invoices-list"></div>
+    </div>
+
     <!-- REPORTS -->
     <div id="view-reports" class="view">
       <div class="page-header">
         <div>
           <div class="page-title">Reports</div>
-          <div class="page-subtitle">Financial summary across all contracts</div>
+          <div class="page-subtitle">Financial summary and estimates vs actuals</div>
         </div>
       </div>
       <div id="reports-content"></div>
@@ -857,6 +896,70 @@
 
 <div id="toast-container"></div>
 
+<!-- TASK HISTORY MODAL -->
+<div class="form-overlay" id="modal-task-history">
+  <div class="form-modal" style="max-width:620px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;">
+      <div>
+        <div class="modal-title" id="task-history-title" style="margin-bottom:4px;">Task History</div>
+        <div id="task-history-subtitle" style="font-size:0.82rem;color:var(--text3);font-family:var(--font-mono);"></div>
+      </div>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal('modal-task-history')">✕</button>
+    </div>
+    <div id="task-history-stats" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px;padding:16px;background:var(--bg);border-radius:var(--radius);"></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Date</th><th class="text-right">Duration</th><th class="text-right">Value</th><th>Notes</th><th></th></tr></thead>
+        <tbody id="task-history-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- NEW INVOICE MODAL -->
+<div class="form-overlay" id="modal-new-invoice">
+  <div class="form-modal" style="max-width:560px;">
+    <div class="modal-title">New Invoice</div>
+    <div class="form-group">
+      <label class="form-label">Contract</label>
+      <select class="form-select" id="invoice-contract-select" onchange="loadInvoiceTasks()"></select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Period Start</label>
+        <input type="date" class="form-input" id="invoice-period-start">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Period End</label>
+        <input type="date" class="form-input" id="invoice-period-end">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Uninvoiced Tasks</label>
+      <div id="invoice-tasks-list" style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);max-height:240px;overflow-y:auto;"></div>
+    </div>
+    <div id="invoice-total-preview" style="text-align:right;font-family:var(--font-mono);font-size:1rem;color:var(--accent);padding:10px 0;"></div>
+    <div class="form-actions">
+      <button class="btn btn-secondary" onclick="closeModal('modal-new-invoice')">Cancel</button>
+      <button class="btn btn-primary" onclick="generateInvoice()">Generate Invoice</button>
+    </div>
+  </div>
+</div>
+
+<!-- INVOICE PREVIEW MODAL -->
+<div class="form-overlay" id="modal-invoice-preview">
+  <div class="form-modal" style="max-width:700px;max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <div class="modal-title" style="margin-bottom:0;">Invoice Preview</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-primary btn-sm" onclick="printInvoice()">Print / Save PDF</button>
+        <button class="btn btn-secondary btn-sm" onclick="closeModal('modal-invoice-preview')">✕</button>
+      </div>
+    </div>
+    <div id="invoice-preview-content"></div>
+  </div>
+</div>
+
 <script>
 // ============================================================
 // STATE
@@ -888,6 +991,7 @@ function saveState() {
     contracts: state.contracts,
     tasks: state.tasks,
     timeLogs: state.timeLogs,
+    invoices: state.invoices || [],
     settings: state.settings,
     activeTimer: state.activeTimer ? {
       taskId: state.activeTimer.taskId,
@@ -907,6 +1011,7 @@ function loadState() {
       state.contracts = parsed.contracts || [];
       state.tasks = parsed.tasks || [];
       state.timeLogs = parsed.timeLogs || [];
+      state.invoices = parsed.invoices || [];
       state.settings = { ...state.settings, ...parsed.settings };
       if (parsed.activeTimer) {
         state.activeTimer = parsed.activeTimer;
@@ -1039,12 +1144,13 @@ async function sheetsDelete(sheetName, rowIndex) {
 async function loadFromSheets() {
   showToast('Loading from Google Sheets...', 'info');
   try {
-    const [cRows, tRows, lRows] = await Promise.all([
-      sheetsRead('contracts'), sheetsRead('tasks'), sheetsRead('time_logs')
+    const [cRows, tRows, lRows, iRows] = await Promise.all([
+      sheetsRead('contracts'), sheetsRead('tasks'), sheetsRead('time_logs'), sheetsRead('invoices')
     ]);
     state.contracts = cRows.map(r => ({ contract_id:r[0], client_name:r[1], contract_name:r[2], hourly_rate:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'' }));
-    state.tasks = tRows.map(r => ({ task_id:r[0], contract_id:r[1], task_name:r[2], estimated_hours:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'' }));
+    state.tasks = tRows.map(r => ({ task_id:r[0], contract_id:r[1], task_name:r[2], estimated_hours:parseFloat(r[3])||0, status:r[4], created_at:r[5], notes:r[6]||'', invoiced_invoice_id:r[7]||'', invoiced_at:r[8]||'' }));
     state.timeLogs = lRows.map(r => ({ log_id:r[0], task_id:r[1], contract_id:r[2], start_time:r[3], end_time:r[4], duration_minutes:parseFloat(r[5])||0, notes:r[6]||'' }));
+    state.invoices = iRows.map(r => ({ invoice_id:r[0], contract_id:r[1], invoice_number:r[2], created_at:r[3], period_start:r[4], period_end:r[5], status:r[6], total_amount:parseFloat(r[7])||0 }));
     saveState();
     renderDashboard();
     showToast('Synced from Google Sheets ✓', 'success');
@@ -1072,6 +1178,8 @@ function showView(name) {
   if (name === 'dashboard') renderDashboard();
   if (name === 'reports') renderReports();
   if (name === 'settings') loadSettingsUI();
+  if (name === 'weekly') renderWeekly();
+  if (name === 'invoices') renderInvoicesList();
 }
 
 // ============================================================
@@ -1196,6 +1304,7 @@ function renderContractDetail() {
         <td>${taskStatusBadge(t.status)}</td>
         <td>
           <div class="row-actions">
+            <button class="btn btn-secondary btn-sm btn-icon" title="History" onclick="openTaskHistory('${t.task_id}')">◷</button>
             <button class="btn btn-secondary btn-sm btn-icon" title="Edit" onclick="openEditTaskModal('${t.task_id}')">✎</button>
             <button class="btn btn-danger btn-sm btn-icon" title="Delete" onclick="confirmDeleteTask('${t.task_id}')">✕</button>
           </div>
@@ -1617,6 +1726,42 @@ function renderReports() {
     <td></td>
   </tr>`;
   html += `</tbody></table></div>`;
+
+  // Estimates vs Actuals chart
+  html += `<div class="section-label" style="margin-top:28px;">Estimates vs Actuals</div>
+  <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px;">`;
+
+  state.contracts.forEach(c => {
+    const tasks = state.tasks.filter(t => t.contract_id === c.contract_id);
+    const logs = state.timeLogs.filter(l => l.contract_id === c.contract_id);
+    const estHrs = tasks.reduce((a,t) => a+t.estimated_hours, 0);
+    const actHrs = logs.reduce((a,l) => a+l.duration_minutes, 0)/60;
+    if (estHrs === 0 && actHrs === 0) return;
+    const maxHrs = Math.max(estHrs, actHrs, 0.1);
+    const estPct = (estHrs/maxHrs)*100;
+    const actPct = (actHrs/maxHrs)*100;
+    const isOver = actHrs > estHrs;
+    html += `<div style="margin-bottom:20px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+        <span style="font-size:0.875rem;font-weight:500;">${esc(c.client_name)} — ${esc(c.contract_name)}</span>
+        <span style="font-family:var(--font-mono);font-size:0.8rem;color:var(--text2);">$${c.hourly_rate}/hr</span>
+      </div>
+      <div style="margin-bottom:5px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-family:var(--font-mono);color:var(--text3);margin-bottom:3px;"><span>ESTIMATED</span><span>${estHrs.toFixed(1)}h · ${fmtMoney(estHrs*c.hourly_rate)}</span></div>
+        <div style="height:10px;background:var(--border);border-radius:4px;overflow:hidden;">
+          <div style="height:100%;width:${estPct}%;background:var(--text3);border-radius:4px;"></div>
+        </div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:0.72rem;font-family:var(--font-mono);color:${isOver?'var(--danger)':'var(--accent)'};margin-bottom:3px;"><span>ACTUAL</span><span>${actHrs.toFixed(2)}h · ${fmtMoney(actHrs*c.hourly_rate)}</span></div>
+        <div style="height:10px;background:var(--border);border-radius:4px;overflow:hidden;">
+          <div style="height:100%;width:${actPct}%;background:${isOver?'var(--danger)':'var(--accent)'};border-radius:4px;transition:width 0.5s ease;"></div>
+        </div>
+      </div>
+    </div>`;
+  });
+  html += `</div>`;
+
   el.innerHTML = html;
 }
 
@@ -1772,6 +1917,388 @@ function taskStatusBadge(s) {
   if (s==='in_progress') return `<span class="badge badge-pending"><span class="badge-dot"></span>in progress</span>`;
   return `<span class="badge badge-active"><span class="badge-dot"></span>complete</span>`;
 }
+
+// ============================================================
+// WEEKLY SUMMARY
+// ============================================================
+let weekOffset = 0;
+
+function getWeekBounds(offset) {
+  const now = new Date();
+  const day = now.getDay(); // 0=Sun
+  const sun = new Date(now);
+  sun.setDate(now.getDate() - day + (offset * 7));
+  sun.setHours(0,0,0,0);
+  const sat = new Date(sun);
+  sat.setDate(sun.getDate() + 6);
+  sat.setHours(23,59,59,999);
+  return { sun, sat };
+}
+
+function shiftWeek(dir) {
+  if (dir === 0) weekOffset = 0;
+  else weekOffset += dir;
+  renderWeekly();
+}
+
+function renderWeekly() {
+  const { sun, sat } = getWeekBounds(weekOffset);
+  const label = `${sun.toLocaleDateString('en-US',{month:'short',day:'numeric'})} – ${sat.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}`;
+  document.getElementById('weekly-range-label').textContent = label;
+
+  const logsInWeek = state.timeLogs.filter(l => {
+    const d = new Date(l.start_time);
+    return d >= sun && d <= sat;
+  });
+
+  const totalMins = logsInWeek.reduce((a,l) => a + l.duration_minutes, 0);
+  const totalHrs = totalMins / 60;
+  const totalVal = logsInWeek.reduce((a,l) => {
+    const c = state.contracts.find(c => c.contract_id === l.contract_id);
+    return a + (l.duration_minutes/60) * (c ? c.hourly_rate : 0);
+  }, 0);
+  const uniqueContracts = [...new Set(logsInWeek.map(l => l.contract_id))].length;
+  const uniqueTasks = [...new Set(logsInWeek.map(l => l.task_id))].length;
+
+  document.getElementById('weekly-stats').innerHTML = `
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+      <div class="stat-label">Total Hours</div>
+      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--accent);margin-top:4px;">${totalHrs.toFixed(2)}h</div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+      <div class="stat-label">Total Earned</div>
+      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text);margin-top:4px;">${fmtMoney(totalVal)}</div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+      <div class="stat-label">Contracts</div>
+      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text2);margin-top:4px;">${uniqueContracts}</div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+      <div class="stat-label">Tasks Worked</div>
+      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text2);margin-top:4px;">${uniqueTasks}</div>
+    </div>
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;">
+      <div class="stat-label">Daily Avg</div>
+      <div style="font-family:var(--font-mono);font-size:1.4rem;font-weight:500;color:var(--text2);margin-top:4px;">${(totalHrs/7).toFixed(1)}h</div>
+    </div>
+  `;
+
+  // Bar chart by contract
+  const barsEl = document.getElementById('weekly-bars');
+  const contractHrs = {};
+  logsInWeek.forEach(l => {
+    contractHrs[l.contract_id] = (contractHrs[l.contract_id]||0) + l.duration_minutes/60;
+  });
+  const maxHrs = Math.max(...Object.values(contractHrs), 0.1);
+  if (!Object.keys(contractHrs).length) {
+    barsEl.innerHTML = '<div style="text-align:center;color:var(--text3);padding:20px;font-size:0.875rem;">No time logged this week</div>';
+  } else {
+    barsEl.innerHTML = Object.entries(contractHrs).map(([cid, hrs]) => {
+      const c = state.contracts.find(c => c.contract_id === cid);
+      const pct = (hrs / maxHrs) * 100;
+      const val = hrs * (c ? c.hourly_rate : 0);
+      return `<div style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;">
+          <span style="font-size:0.85rem;">${c ? esc(c.client_name)+' — '+esc(c.contract_name) : 'Unknown'}</span>
+          <span style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text2);">${hrs.toFixed(2)}h · ${fmtMoney(val)}</span>
+        </div>
+        <div style="height:8px;background:var(--border);border-radius:4px;overflow:hidden;">
+          <div style="height:100%;width:${pct}%;background:var(--accent);border-radius:4px;transition:width 0.5s ease;"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Daily breakdown table
+  const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const sorted = [...logsInWeek].sort((a,b) => new Date(a.start_time)-new Date(b.start_time));
+  const tbody = document.getElementById('weekly-logs-tbody');
+  if (!sorted.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px;color:var(--text3);">No time logged this week</td></tr>';
+    return;
+  }
+  tbody.innerHTML = sorted.map(l => {
+    const c = state.contracts.find(c => c.contract_id === l.contract_id);
+    const t = state.tasks.find(t => t.task_id === l.task_id);
+    const d = new Date(l.start_time);
+    const dayLabel = days[d.getDay()];
+    const hrs = l.duration_minutes/60;
+    const val = hrs * (c ? c.hourly_rate : 0);
+    return `<tr>
+      <td style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text2);">${dayLabel} ${d.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</td>
+      <td>${c ? esc(c.client_name) : '—'}</td>
+      <td>${t ? esc(t.task_name) : '—'}</td>
+      <td class="text-right mono">${fmtDuration(l.duration_minutes)}</td>
+      <td class="text-right mono">${fmtMoney(val)}</td>
+      <td style="color:var(--text2);font-size:0.85rem;">${esc(l.notes||'')}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============================================================
+// TASK HISTORY MODAL
+// ============================================================
+function openTaskHistory(taskId) {
+  const task = state.tasks.find(t => t.task_id === taskId);
+  if (!task) return;
+  const contract = state.contracts.find(c => c.contract_id === task.contract_id);
+  const logs = state.timeLogs.filter(l => l.task_id === taskId).sort((a,b) => new Date(b.start_time)-new Date(a.start_time));
+  const totalMins = logs.reduce((a,l) => a+l.duration_minutes, 0);
+  const totalHrs = totalMins/60;
+  const totalVal = totalHrs * (contract ? contract.hourly_rate : 0);
+
+  document.getElementById('task-history-title').textContent = task.task_name;
+  document.getElementById('task-history-subtitle').textContent = contract ? `${contract.client_name} — ${contract.contract_name}` : '';
+  document.getElementById('task-history-stats').innerHTML = `
+    <div><div class="stat-label">Sessions</div><div style="font-family:var(--font-mono);font-size:1.1rem;font-weight:500;margin-top:3px;">${logs.length}</div></div>
+    <div><div class="stat-label">Total Hours</div><div style="font-family:var(--font-mono);font-size:1.1rem;font-weight:500;color:var(--accent);margin-top:3px;">${totalHrs.toFixed(2)}h</div></div>
+    <div><div class="stat-label">Total Value</div><div style="font-family:var(--font-mono);font-size:1.1rem;font-weight:500;margin-top:3px;">${fmtMoney(totalVal)}</div></div>
+  `;
+  const tbody = document.getElementById('task-history-tbody');
+  if (!logs.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:32px;color:var(--text3);">No sessions logged yet</td></tr>';
+  } else {
+    tbody.innerHTML = logs.map(l => {
+      const hrs = l.duration_minutes/60;
+      const val = hrs * (contract ? contract.hourly_rate : 0);
+      const date = new Date(l.start_time).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+      return `<tr>
+        <td class="mono" style="color:var(--text2);font-size:0.82rem;">${date}</td>
+        <td class="text-right mono">${fmtDuration(l.duration_minutes)}</td>
+        <td class="text-right mono">${fmtMoney(val)}</td>
+        <td style="color:var(--text2);font-size:0.85rem;">${esc(l.notes||'')}</td>
+        <td><div class="row-actions"><button class="btn btn-danger btn-sm btn-icon" onclick="confirmDeleteLog('${l.log_id}');closeModal('modal-task-history');">✕</button></div></td>
+      </tr>`;
+    }).join('');
+  }
+  openModal('modal-task-history');
+}
+
+// ============================================================
+// INVOICES
+// ============================================================
+function renderInvoicesList() {
+  const el = document.getElementById('invoices-list');
+  if (!state.invoices || !state.invoices.length) {
+    el.innerHTML = `<div class="empty-state"><div class="empty-icon">🧾</div><h3>No invoices yet</h3><p>Click "+ New Invoice" to generate your first invoice</p></div>`;
+    return;
+  }
+  const sorted = [...state.invoices].sort((a,b) => new Date(b.created_at)-new Date(a.created_at));
+  el.innerHTML = `<div class="table-wrap"><table>
+    <thead><tr><th>Invoice #</th><th>Client</th><th>Contract</th><th>Period</th><th class="text-right">Amount</th><th>Status</th><th>Due</th><th></th></tr></thead>
+    <tbody>${sorted.map(inv => {
+      const c = state.contracts.find(c => c.contract_id === inv.contract_id);
+      const due = new Date(inv.created_at); due.setDate(due.getDate()+30);
+      const isOverdue = inv.status !== 'paid' && new Date() > due;
+      return `<tr>
+        <td class="mono" style="color:var(--accent);">${esc(inv.invoice_number)}</td>
+        <td>${c ? esc(c.client_name) : '—'}</td>
+        <td>${c ? esc(c.contract_name) : '—'}</td>
+        <td style="font-size:0.82rem;color:var(--text2);">${inv.period_start ? inv.period_start.slice(0,10)+' → '+inv.period_end.slice(0,10) : '—'}</td>
+        <td class="text-right mono">${fmtMoney(inv.total_amount)}</td>
+        <td>${invoiceStatusBadge(inv.status)}</td>
+        <td style="font-size:0.82rem;color:${isOverdue?'var(--danger)':'var(--text3)'};">${due.toLocaleDateString('en-US',{month:'short',day:'numeric'})}</td>
+        <td><div class="row-actions" style="opacity:1;gap:6px;">
+          <button class="btn btn-secondary btn-sm" onclick="previewInvoice('${inv.invoice_id}')">View</button>
+          ${inv.status==='draft'?`<button class="btn btn-secondary btn-sm" onclick="markInvoiceSent('${inv.invoice_id}')">Mark Sent</button>`:''}
+          ${inv.status==='sent'?`<button class="btn btn-primary btn-sm" onclick="markInvoicePaid('${inv.invoice_id}')">Mark Paid</button>`:''}
+        </div></td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table></div>`;
+}
+
+function invoiceStatusBadge(s) {
+  if (s==='paid') return `<span class="badge badge-active"><span class="badge-dot"></span>paid</span>`;
+  if (s==='sent') return `<span class="badge badge-pending"><span class="badge-dot"></span>sent</span>`;
+  return `<span class="badge badge-done"><span class="badge-dot"></span>draft</span>`;
+}
+
+function openNewInvoiceModal() {
+  const active = state.contracts.filter(c => c.status === 'active');
+  const sel = document.getElementById('invoice-contract-select');
+  sel.innerHTML = active.map(c => `<option value="${c.contract_id}">${esc(c.client_name)} — ${esc(c.contract_name)}</option>`).join('');
+  // Default period = current month
+  const now = new Date();
+  const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0,10);
+  const lastDay = new Date(now.getFullYear(), now.getMonth()+1, 0).toISOString().slice(0,10);
+  document.getElementById('invoice-period-start').value = firstDay;
+  document.getElementById('invoice-period-end').value = lastDay;
+  loadInvoiceTasks();
+  openModal('modal-new-invoice');
+}
+
+function loadInvoiceTasks() {
+  const contractId = document.getElementById('invoice-contract-select').value;
+  const contract = state.contracts.find(c => c.contract_id === contractId);
+  if (!contract) return;
+  const uninvoiced = state.tasks.filter(t => t.contract_id === contractId && !t.invoiced_invoice_id);
+  const el = document.getElementById('invoice-tasks-list');
+  if (!uninvoiced.length) {
+    el.innerHTML = '<div style="padding:16px;text-align:center;color:var(--text3);font-size:0.85rem;">No uninvoiced tasks for this contract</div>';
+    document.getElementById('invoice-total-preview').textContent = '';
+    return;
+  }
+  el.innerHTML = uninvoiced.map(t => {
+    const logs = state.timeLogs.filter(l => l.task_id === t.task_id);
+    const hrs = logs.reduce((a,l) => a+l.duration_minutes, 0)/60;
+    const val = hrs * contract.hourly_rate;
+    return `<label style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid var(--border);cursor:pointer;" onchange="updateInvoiceTotal()">
+      <input type="checkbox" value="${t.task_id}" data-hrs="${hrs.toFixed(4)}" data-val="${val.toFixed(2)}" checked style="accent-color:var(--accent);width:15px;height:15px;">
+      <span style="flex:1;font-size:0.875rem;">${esc(t.task_name)}</span>
+      <span style="font-family:var(--font-mono);font-size:0.82rem;color:var(--text2);">${hrs.toFixed(2)}h</span>
+      <span style="font-family:var(--font-mono);font-size:0.82rem;color:var(--accent);min-width:70px;text-align:right;">${fmtMoney(val)}</span>
+    </label>`;
+  }).join('');
+  updateInvoiceTotal();
+}
+
+function updateInvoiceTotal() {
+  const checkboxes = document.querySelectorAll('#invoice-tasks-list input[type=checkbox]:checked');
+  const total = Array.from(checkboxes).reduce((a,cb) => a + parseFloat(cb.dataset.val||0), 0);
+  document.getElementById('invoice-total-preview').textContent = `Total: ${fmtMoney(total)}`;
+}
+
+async function generateInvoice() {
+  const contractId = document.getElementById('invoice-contract-select').value;
+  const periodStart = document.getElementById('invoice-period-start').value;
+  const periodEnd = document.getElementById('invoice-period-end').value;
+  const checked = Array.from(document.querySelectorAll('#invoice-tasks-list input[type=checkbox]:checked'));
+  if (!checked.length) { showToast('Select at least one task', 'error'); return; }
+
+  const invNumber = `INV-${String((state.invoices||[]).length + 1).padStart(3,'0')}`;
+  const total = checked.reduce((a,cb) => a + parseFloat(cb.dataset.val||0), 0);
+  const inv = {
+    invoice_id: uuid('inv'),
+    contract_id: contractId,
+    invoice_number: invNumber,
+    created_at: new Date().toISOString(),
+    period_start: periodStart,
+    period_end: periodEnd,
+    status: 'draft',
+    total_amount: parseFloat(total.toFixed(2))
+  };
+
+  if (!state.invoices) state.invoices = [];
+  state.invoices.push(inv);
+  await sheetsAppend('invoices', [inv.invoice_id, inv.contract_id, inv.invoice_number, inv.created_at, inv.period_start, inv.period_end, inv.status, inv.total_amount]);
+
+  // Stamp tasks as invoiced
+  for (const cb of checked) {
+    const tIdx = state.tasks.findIndex(t => t.task_id === cb.value);
+    if (tIdx >= 0) {
+      state.tasks[tIdx].invoiced_invoice_id = inv.invoice_id;
+      state.tasks[tIdx].invoiced_at = new Date().toISOString();
+      await sheetsUpdate('tasks', tIdx, [
+        state.tasks[tIdx].task_id, state.tasks[tIdx].contract_id, state.tasks[tIdx].task_name,
+        state.tasks[tIdx].estimated_hours, state.tasks[tIdx].status, state.tasks[tIdx].created_at,
+        state.tasks[tIdx].notes, state.tasks[tIdx].invoiced_invoice_id, state.tasks[tIdx].invoiced_at
+      ]);
+    }
+  }
+
+  saveState();
+  closeModal('modal-new-invoice');
+  showToast(`Invoice ${invNumber} created ✓`, 'success');
+  renderInvoicesList();
+  previewInvoice(inv.invoice_id);
+}
+
+async function markInvoiceSent(invoiceId) {
+  const idx = (state.invoices||[]).findIndex(i => i.invoice_id === invoiceId);
+  if (idx < 0) return;
+  state.invoices[idx].status = 'sent';
+  await sheetsUpdate('invoices', idx, Object.values(state.invoices[idx]));
+  saveState();
+  renderInvoicesList();
+  showToast('Marked as sent ✓', 'success');
+}
+
+async function markInvoicePaid(invoiceId) {
+  const idx = (state.invoices||[]).findIndex(i => i.invoice_id === invoiceId);
+  if (idx < 0) return;
+  state.invoices[idx].status = 'paid';
+  await sheetsUpdate('invoices', idx, Object.values(state.invoices[idx]));
+  saveState();
+  renderInvoicesList();
+  showToast('Marked as paid 💰', 'success');
+}
+
+function previewInvoice(invoiceId) {
+  const inv = (state.invoices||[]).find(i => i.invoice_id === invoiceId);
+  if (!inv) return;
+  const contract = state.contracts.find(c => c.contract_id === inv.contract_id);
+  const invoicedTasks = state.tasks.filter(t => t.invoiced_invoice_id === invoiceId);
+  const due = new Date(inv.created_at); due.setDate(due.getDate()+30);
+
+  let rows = invoicedTasks.map(t => {
+    const logs = state.timeLogs.filter(l => l.task_id === t.task_id);
+    const hrs = logs.reduce((a,l) => a+l.duration_minutes, 0)/60;
+    const val = hrs * (contract ? contract.hourly_rate : 0);
+    return `<tr style="border-bottom:1px solid #e5e7eb;">
+      <td style="padding:10px 12px;font-size:14px;">${esc(t.task_name)}</td>
+      <td style="padding:10px 12px;text-align:right;font-family:monospace;font-size:14px;">${hrs.toFixed(2)}</td>
+      <td style="padding:10px 12px;text-align:right;font-family:monospace;font-size:14px;">$${contract ? contract.hourly_rate : 0}/hr</td>
+      <td style="padding:10px 12px;text-align:right;font-family:monospace;font-size:14px;font-weight:600;">${fmtMoney(val)}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('invoice-preview-content').innerHTML = `
+    <div id="printable-invoice" style="background:white;color:#111;padding:40px;border-radius:8px;font-family:'DM Sans',sans-serif;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:36px;">
+        <div>
+          <div style="font-size:24px;font-weight:700;color:#111;letter-spacing:-0.03em;">Nanda Min-Fink</div>
+          <div style="color:#6b7280;font-size:14px;margin-top:4px;">nanda.mfink@gmail.com</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:22px;font-weight:700;color:#111;">${esc(inv.invoice_number)}</div>
+          <div style="color:#6b7280;font-size:13px;margin-top:4px;">Issued: ${new Date(inv.created_at).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</div>
+          <div style="color:#6b7280;font-size:13px;">Due: ${due.toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}</div>
+          <div style="margin-top:8px;display:inline-block;background:${inv.status==='paid'?'#dcfce7':inv.status==='sent'?'#fef3c7':'#f3f4f6'};color:${inv.status==='paid'?'#166534':inv.status==='sent'?'#92400e':'#374151'};padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600;">${inv.status.toUpperCase()}</div>
+        </div>
+      </div>
+      <div style="margin-bottom:28px;padding:16px;background:#f9fafb;border-radius:8px;">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#9ca3af;margin-bottom:6px;">Bill To</div>
+        <div style="font-weight:600;font-size:15px;">${contract ? esc(contract.client_name) : '—'}</div>
+        <div style="color:#6b7280;font-size:13px;margin-top:2px;">${contract ? esc(contract.contract_name) : ''}</div>
+        ${inv.period_start ? `<div style="color:#9ca3af;font-size:12px;margin-top:4px;">Period: ${inv.period_start} → ${inv.period_end}</div>` : ''}
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:24px;">
+        <thead>
+          <tr style="background:#f3f4f6;">
+            <th style="padding:10px 12px;text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;">Description</th>
+            <th style="padding:10px 12px;text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;">Hours</th>
+            <th style="padding:10px 12px;text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;">Rate</th>
+            <th style="padding:10px 12px;text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#6b7280;">Amount</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="display:flex;justify-content:flex-end;margin-bottom:32px;">
+        <div style="min-width:220px;">
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-top:2px solid #111;margin-top:4px;">
+            <span style="font-weight:700;font-size:16px;">Total Due</span>
+            <span style="font-weight:700;font-size:16px;font-family:monospace;">${fmtMoney(inv.total_amount)}</span>
+          </div>
+        </div>
+      </div>
+      <div style="border-top:1px solid #e5e7eb;padding-top:16px;color:#9ca3af;font-size:12px;text-align:center;">
+        Thank you for your business. Please remit payment within 30 days.
+      </div>
+    </div>`;
+  openModal('modal-invoice-preview');
+}
+
+function printInvoice() {
+  const content = document.getElementById('printable-invoice').outerHTML;
+  const w = window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><title>Invoice</title><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><style>body{margin:0;padding:20px;background:white;}@media print{body{padding:0;}}</style></head><body>${content}<script>window.onload=()=>{window.print();}<\/script></body></html>`);
+  w.document.close();
+}
+
+// ============================================================
+// ESTIMATES VS ACTUALS (added to Reports)
+// ============================================================
 
 // ============================================================
 // INIT
